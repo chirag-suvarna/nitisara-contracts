@@ -1,0 +1,41 @@
+id: RL2-01
+pack_version: 1.0.0
+short_name: An unregistered firm cannot sue to recover its fees
+shown_to: a user whose own business is an unregistered partnership firm.
+trigger: user_entity == 'partnership' && firm_registered != 'yes'
+variants:
+- role: provider
+  group: other_side
+  severity: Critical
+  title: If {{other_party_name}} does not pay, you cannot sue
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{customer_name}} delays or stops payment
+    and: and you keep working because it says the money is coming
+    then: then you cannot file a suit to recover what it owes, because {{user_party_name}} is an unregistered partnership firm. Section 69(2) of the Partnership Act bars the suit, and registering later
+      does not fix it (The Chennai Law Firm v Reyvish Associates, SC, 2025).
+  conduct_slot: keeps_working_when_unpaid
+- role: customer
+  group: other_side
+  severity: Critical
+  title: If {{other_party_name}} does not pay, you cannot sue
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{provider_name}} fails to deliver or keeps money you paid in advance
+    and: and you paid on the strength of its promises
+    then: then you cannot file a suit to recover it, because {{user_party_name}} is an unregistered partnership firm. Section 69(2) of the Partnership Act bars the suit, and registering later does not fix
+      it (The Chennai Law Firm v Reyvish Associates, SC, 2025).
+authorities:
+  law: 'Indian Partnership Act, 1932, s. 69(2). On timing: "a plaint filed by an unregistered firm is in effect no plaint at all" (Dwijendra Nath Singh v Govinda Chandra, Cal HC, 1952).'
+  reported_case: The Chennai Law Firm, an unregistered partnership, sued a client for about ₹6.57 lakh in unpaid fees and won at trial. The appeal court and the Madras High Court held the suit barred by
+    s. 69(2), and the Supreme Court dismissed the firm's petition on 28 Feb 2025.
+  status: recent
+  status_note: Reyvish (SC, 28 Feb 2025) dismissed an SLP; confirm the reasoning relied on.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: The bar does not stop arbitral proceedings (Kamal Pushp Enterprises, 2000; Umesh Goel, 2016). It does not stop suits on statutory or common-law rights (Shiv Developers v Aksharay Developers, SC,
+  2022), and it does not stop the firm defending a suit.
+fix: registering the firm before any suit, or a dispute route the bar does not reach.
+v2_fires_note: the user's B2 = partnership firm and firm_registered* is No or Not sure.

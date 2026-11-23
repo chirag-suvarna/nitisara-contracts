@@ -1,0 +1,29 @@
+id: RL2-16
+pack_version: 1.0.0
+short_name: If the service fails, your remedies are thin
+shown_to: customer in a business-critical service, or with an annual fee of ₹6 lakh or more.
+trigger: role == 'customer' && (category in ['saas', 'it_support', 'logistics', 'bpo'] || annual_fee_value >= 600000.0)
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: If {{provider_name}}'s service fails, you recover at most ₹{{cap_amount}}
+  tier: A
+  ranking_value: cap_amount
+  wording:
+    if: If {{provider_name}}'s service fails and your business loses sales
+    and: and you run your business on the service without a fallback
+    then: then you can recover at most about ₹{{cap_amount}}, nothing for lost profit, and no automatic fee reduction, because courts enforce signed limits as written (free draft cl. 7.1 and 7.2; Bharathi
+      Knitting v DHL, SC, 1996).
+  conduct_slot: dependence_on_service
+authorities:
+  law: 'free draft cl. 7.1 and 7.2. Contract Act ss. 73 and 74. Kailash Nath Associates v DDA (SC, 2015): even an agreed sum is a ceiling, and loss must be shown unless it is hard to prove.'
+  reported_case: in Bharathi Knitting v DHL (SC, 9 May 1996), a manufacturer claimed about ₹4.29 lakh in losses after a courier delivery went wrong. The Supreme Court upheld the signed US$100 limit in the
+    consignment note, and the award stayed at about ₹3,515.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: a cap does not protect fraud or wilful misconduct (cl. 7.3).
+fix: a cap sized to your real exposure, carve-outs for the losses that matter, and service credits.
+v2_fires_note: user_role = customer, and G4 is SaaS, cloud or hosting; IT support; logistics; or BPO; or annual_fee_value is ₹6 lakh or more.

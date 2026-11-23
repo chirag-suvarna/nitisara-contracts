@@ -1,0 +1,77 @@
+#01 P agency     pvt         fee  1.8L -> 10: RL2-11, RL2-15, RL2-19, RL2-20, RL2-21, RL2-38, RL2-39, RL2-29, RL2-31, RL2-35
+#02 C it_support pvt         fee 12.0L -> 11: RL2-12, RL2-14, RL2-16, RL2-24, RL2-28, RL2-33, RL2-26, RL2-27, RL2-30, RL2-34, RL2-36
+#03 P it_support prop        fee  9.0L -> 6: RL2-03, RL2-11, RL2-18, RL2-19, RL2-29, RL2-30
+#04 P bpo        pvt         fee  9.0L -> 9: RL2-09, RL2-11, RL2-18, RL2-28, RL2-23, RL2-29, RL2-30, RL2-31, RL2-35
+#05 C logistics  llp         fee  3.6L -> 11: RL2-04, RL2-06, RL2-12, RL2-16, RL2-24, RL2-28, RL2-32, RL2-40, RL2-26, RL2-30, RL2-36
+#06 C saas       pvt         fee 18.0L -> 12: RL2-04, RL2-05, RL2-16, RL2-24, RL2-28, RL2-32, RL2-33, RL2-26, RL2-30, RL2-34, RL2-36, RL2-37
+#07 P consulting prop        fee  6.0L -> 8: RL2-03, RL2-11, RL2-18, RL2-19, RL2-20, RL2-29, RL2-30, RL2-37
+#08 C facility   prop        fee  3.6L -> 6: RL2-04, RL2-06, RL2-07, RL2-12, RL2-32, RL2-30
+#09 C staffing   llp         fee 18.0L -> 7: RL2-06, RL2-16, RL2-17, RL2-24, RL2-32, RL2-26, RL2-30
+#10 C staffing   prop        fee  6.0L -> 7: RL2-06, RL2-12, RL2-16, RL2-21, RL2-22, RL2-32, RL2-30
+#11 P saas       partnership fee  3.6L -> 7: RL2-03, RL2-11, RL2-13, RL2-14, RL2-29, RL2-30, RL2-37
+#12 P it_support llp         fee  6.0L -> 7: RL2-18, RL2-20, RL2-28, RL2-29, RL2-30, RL2-31, RL2-35
+#13 P agency     partnership fee  6.0L -> 8: RL2-09, RL2-03, RL2-13, RL2-21, RL2-38, RL2-39, RL2-29, RL2-30
+#14 P software   prop        fee  9.0L -> 11: RL2-03, RL2-11, RL2-13, RL2-18, RL2-20, RL2-38, RL2-23, RL2-29, RL2-30, RL2-35, RL2-37
+#15 C agency     pvt         fee  1.8L -> 9: RL2-02, RL2-19, RL2-21, RL2-24, RL2-32, RL2-38, RL2-39, RL2-26, RL2-34
+#16 P bpo        prop        fee 30.0L -> 10: RL2-03, RL2-11, RL2-13, RL2-18, RL2-21, RL2-25, RL2-23, RL2-29, RL2-30, RL2-35
+#17 P saas       pvt         fee  9.0L -> 9: RL2-11, RL2-13, RL2-20, RL2-28, RL2-23, RL2-29, RL2-30, RL2-31, RL2-37
+#18 P facility   prop        fee  1.8L -> 6: RL2-07, RL2-03, RL2-11, RL2-20, RL2-29, RL2-35
+#19 P bpo        partnership fee  1.8L -> 9: RL2-01, RL2-03, RL2-11, RL2-18, RL2-19, RL2-20, RL2-21, RL2-29, RL2-35
+#20 P consulting llp         fee  3.6L -> 9: RL2-18, RL2-19, RL2-20, RL2-28, RL2-29, RL2-30, RL2-31, RL2-35, RL2-37
+#21 P logistics  pvt         fee  1.8L -> 5: RL2-11, RL2-20, RL2-29, RL2-31, RL2-35
+#22 P it_support pvt         fee 18.0L -> 7: RL2-11, RL2-18, RL2-22, RL2-28, RL2-29, RL2-30, RL2-31
+#23 P agency     pvt         fee  9.0L -> 9: RL2-11, RL2-14, RL2-15, RL2-19, RL2-38, RL2-39, RL2-29, RL2-30, RL2-31
+#24 C agency     pvt         fee 18.0L -> 12: RL2-02, RL2-04, RL2-16, RL2-21, RL2-24, RL2-28, RL2-32, RL2-38, RL2-39, RL2-26, RL2-30, RL2-34
+#25 C logistics  pvt         fee  6.0L -> 12: RL2-06, RL2-12, RL2-16, RL2-19, RL2-21, RL2-24, RL2-32, RL2-40, RL2-26, RL2-27, RL2-30, RL2-36
+#26 P facility   partnership fee  3.6L -> 7: RL2-01, RL2-03, RL2-11, RL2-21, RL2-29, RL2-30, RL2-35
+#27 P facility   pvt         fee  6.0L -> 6: RL2-07, RL2-21, RL2-29, RL2-30, RL2-31, RL2-35
+#28 C it_support pvt         fee 30.0L -> 11: RL2-04, RL2-05, RL2-16, RL2-19, RL2-24, RL2-28, RL2-33, RL2-26, RL2-30, RL2-34, RL2-36
+#29 C staffing   prop        fee 30.0L -> 5: RL2-06, RL2-16, RL2-22, RL2-32, RL2-30
+#30 P logistics  partnership fee  9.0L -> 7: RL2-01, RL2-03, RL2-11, RL2-13, RL2-29, RL2-30, RL2-35
+
+Fires per user: min 5 median 9 max 12 mean 8.4
+Users within 3 to 7: 13 of 30
+Users within 8 to 12: 17 of 30
+
+Hit rate by entry:
+  RL2-01 unregistered firm                3/30  Critical
+  RL2-02 customer not owner               2/30  Critical
+  RL2-03 limits are personal limits      10/30  Serious
+  RL2-04 vendor breach on you             5/30  Critical
+  RL2-05 sensitive or cross-border data   2/30  Critical
+  RL2-06 principal employer wages         6/30  Critical
+  RL2-07 security agency licence          3/30  Critical
+  RL2-09 bank guarantee                   2/30  Critical
+  RL2-11 MSME protection                 15/30  Serious
+  RL2-12 vendor MSME overrides            5/30  Serious
+  RL2-13 extra work unpaid                6/30  Serious
+  RL2-14 group company                    3/30  Serious
+  RL2-15 freelancer chain of title        2/30  Serious
+  RL2-16 thin remedies                    9/30  Serious
+  RL2-17 core activity                    1/30  Serious
+  RL2-18 staff poaching                   9/30  Serious
+  RL2-19 WhatsApp proof                   9/30  Serious
+  RL2-20 notice strands costs             9/30  Serious
+  RL2-21 other side's city               10/30  Serious
+  RL2-22 arbitration in their paper       3/30  Serious
+  RL2-23 customer insolvency              4/30  Notable
+  RL2-24 TDS default                      8/30  Serious
+  RL2-25 GST registration duty            1/30  Serious
+  RL2-26 GST credit after 180 days        8/30  Notable
+  RL2-27 MSME-1 reporting                 2/30  Notable
+  RL2-28 CERT-In six hours               10/30  Serious
+  RL2-29 invoices time-barred            19/30  Notable
+  RL2-30 pre-suit mediation              25/30  Notable
+  RL2-31 cap is revenue not profit        9/30  Notable
+  RL2-32 no indemnity                     9/30  Serious
+  RL2-33 data return and handover         3/30  Serious
+  RL2-34 work can be passed on            5/30  Notable
+  RL2-35 fixed fee, rising costs         12/30  Notable
+  RL2-36 proving a missed level           5/30  Notable
+  RL2-37 confidentiality ends             6/30  Notable
+  RL2-38 borrowed material or code        6/30  Serious
+  RL2-39 ad claims                        5/30  Serious
+  RL2-40 carrier liability cap            2/30  Serious
+
+Profiles below 3: []
+Users seeing 3 or more (free screen shows 3): 30 of 30

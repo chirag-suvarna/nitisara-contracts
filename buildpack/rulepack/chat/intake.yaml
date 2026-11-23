@@ -1,0 +1,126 @@
+# Intake definition: what the app asks, in what order, and what each answer fills.
+# Source: Free intake (lean) tab rev 2, and the prototype in sim/template.html.
+# "ask_when" is CEL over the answers collected so far (variable: a).
+# Field codes (B1, G1, F1 ...) are the questionnaire codes used in the doc tabs.
+pack_version: 1.0.0
+
+pre_chat:   # a form, before the chat opens. Exactly these four, nothing else.
+  - id: role
+    code: G1
+    question: Are you providing the service or receiving it?
+    input: buttons
+    options: [{value: provider, label: Providing it}, {value: customer, label: Receiving it}]
+    required: true
+  - id: user_name
+    code: B1
+    question: Your business's name, exactly as on its PAN or GST certificate
+    input: text
+    helper: Use the exact legal name. A contract binds the parties it names.
+    required: true
+    max_length: 160
+  - id: other_name
+    code: B1
+    question: The other side's name, as on its PAN or GST certificate if you know it
+    input: text
+    required: true
+    max_length: 160
+  - id: email
+    question: Email to send the draft to
+    input: email
+    required: true
+    fills: [delivery_email, user_notice_email]
+
+deal_slots:   # learned in the chat (LLM extraction), confirmed back to the user
+  - {id: service_description, code: C1, required: true, default: null, note: "Free text. The LLM rewrites it into services_description_legal (Schedule Part A); the user confirms the rewrite on screen."}
+  - {id: category, code: G4, required: true, enum: [it_support, saas, software, bpo, facility, logistics, agency, consulting, staffing], note: "Inferred from the description; asked as chips if confidence is low."}
+  - {id: exclusions, code: C2, required: false, default: "category chips offered"}
+  - {id: effective_date, code: C8, required: false, default: "dotted blank"}
+  - {id: initial_term_months, code: C8, required: false, default: 12}
+  - {id: fee_amount, code: F1, required: true, default: null, note: "Rupees, before GST."}
+  - {id: fee_unit, code: F2, required: true, enum: [month, year, milestone], default: month}
+  - {id: milestones_per_year, required: false, ask_when: "a.fee_unit == 'milestone'", default: 4, note: "ASSUMPTION (OI-07)."}
+  - {id: billing_frequency, code: F4, enum: [monthly, quarterly], default: monthly}
+  - {id: billing_timing, code: F4, enum: [after_period, in_advance], default: after_period}
+  - {id: payment_days, code: F5, default: 30, rule: "if provider_msme == 'yes', never above 45"}
+  - {id: uptime_target, code: D2, ask_when: "a.category in ['saas', 'it_support', 'software']", enum: [none, '99', '99.5', '99.9'], default: none}
+  - {id: response_times, code: D3, default: "by category, see sla/defaults"}
+  - {id: support_channels, code: E1, enum: [email_phone, email_portal, whatsapp_only], default: email_phone}
+  - {id: support_hours, code: E2, default: "by category"}
+  - {id: service_hours, code: C5, default: "by category"}
+  - {id: termination_notice_days, code: I4, default: 60}
+  - {id: onsite, code: C3, ask_when: "a.category in ['facility', 'staffing', 'bpo', 'logistics']", default: false}
+  - {id: personal_data, code: H1, enum: [no, contact_only, yes], ask_when: "a.category in ['it_support', 'saas', 'software', 'bpo', 'staffing', 'consulting', 'agency']", default: no, required_when: "a.category in ['it_support', 'saas', 'software', 'bpo', 'staffing']"}
+  - {id: user_city, code: B5, required: true}
+  - {id: court_city, code: J2, default: "user_city"}
+
+probes:   # one-tap questions, asked only when ask_when is true. Skipping a probe whose condition is met is a defect.
+  - id: P1
+    fills: user_entity_answer
+    question: Is your business a partnership firm, or one you own yourself?
+    ask_when: "!has_company_word(a.user_name)"
+    options: [{value: partnership, label: Partnership firm}, {value: proprietorship, label: I own it myself}, {value: company, label: Company or LLP}, {value: trust_society, label: Trust or society}]
+  - id: P2
+    fills: firm_registered
+    question: Is the firm registered with the Registrar of Firms?
+    ask_when: "a.user_entity_answer == 'partnership'"
+    options: [{value: yes, label: Registered}, {value: no, label: Not registered}, {value: not_sure, label: Not sure}]
+  - id: P3
+    fills: provider_msme
+    question_provider: Are you registered on Udyam as a micro or small enterprise?
+    question_customer: Has {{other_party_name}} told you it is registered on Udyam as a micro or small enterprise?
+    ask_when: "true"
+    options: [{value: yes, label: "Yes"}, {value: no, label: "No"}, {value: not_sure, label: Not sure}]
+  - id: P4
+    fills: their_paper
+    question: Has the other side sent its own terms, a purchase order or a master agreement?
+    ask_when: "true"
+    options: [{value: no, label: "No"}, {value: yes_arbitration, label: "Yes, with arbitration"}, {value: yes_no_arbitration, label: "Yes, no arbitration"}, {value: not_sure, label: Not sure}]
+  - id: P5
+    fills: customer_type
+    question: Is the customer any of these?
+    ask_when: "true"
+    options: [{value: none, label: None of these}, {value: bank_nbfc, label: Bank or NBFC}, {value: insurer, label: Insurer}, {value: sebi, label: SEBI-registered}, {value: telecom, label: Telecom}, {value: government, label: Government or PSU}, {value: abroad, label: Outside India}, {value: consumer, label: An individual consumer}]
+    effect: "any answer but none routes the user to paid review (the free draft is not suitable); see docs/04-chat-spec.md"
+  - id: P6
+    fills: sensitive_categories
+    multi: true
+    question: Does the data include any of these?
+    ask_when: "a.personal_data == 'yes'"
+    options: [{value: none, label: None}, {value: bank_card, label: Bank or card details}, {value: health, label: Health records}, {value: biometrics, label: Biometrics}, {value: passwords, label: Passwords}, {value: children, label: "Children's data"}, {value: abroad, label: May leave India}]
+  - id: P7
+    fills: security_asked
+    question: Has the customer asked for a deposit or bank guarantee?
+    ask_when: "a.role == 'provider'"
+    options: [{value: false, label: "No"}, {value: true, label: "Yes"}]
+  - id: P8
+    fills: group_answer
+    question: Will any other company in either group pay for, receive or direct the work?
+    ask_when: "has_company_word(a.user_name) || has_company_word(a.other_name) || a.user_entity_answer == 'company'"
+    options: [{value: no, label: "No"}, {value: pay, label: "Yes, it will pay"}, {value: receive_direct, label: "Yes, it will receive or direct it"}]
+  - id: P9a
+    fills: guards
+    question: Will the service include security guards?
+    ask_when: "a.category == 'facility'"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P9b
+    fills: subcontractors
+    question: Will you use freelancers or sub-contractors for any main part of the work?
+    ask_when: "a.role == 'provider' && a.category in ['software', 'agency', 'consulting']"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P9c
+    fills: core_activity
+    question: Is this work core to your own business?
+    ask_when: "a.role == 'customer' && a.category in ['staffing', 'bpo']"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P10
+    fills: provider_gst_registered
+    question: Are you registered for GST?
+    ask_when: "a.role == 'provider' && annual_fee_value(a) >= 1500000"
+    options: [{value: true, label: Registered}, {value: false, label: Not registered}]
+
+conduct_questions:
+  source: conduct_slots.yaml
+  max_per_chat: 3
+  ask_only_for_fired_risks: true
+  order: "by the rank of the highest-ranked fired risk each slot would tailor"
+  skip_if_already_known: "if the user's own words in the chat already settle the slot (LLM extraction with confidence >= 0.8), do not ask; record source = 'free_text'"

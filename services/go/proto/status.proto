@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package contractgenerate.v1;
+
+option go_package = "contractgenerate/services/gen/statusv1;statusv1";
+
+// Status of this process. It exposes no stored records.
+service StatusService {
+  // Returns the service name and version.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  string service = 1;
+  string version = 2;
+}

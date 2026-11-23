@@ -1,0 +1,29 @@
+id: RL2-17
+pack_version: 1.0.0
+short_name: Contract workers in your core business
+shown_to: customer, for staffing or BPO work that is core to its business.
+trigger: role == 'customer' && category in ['staffing', 'bpo'] && core_activity
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: '{{provider_name}}''s workers can become your employees'
+  tier: A
+  ranking_value: annual_fee_value
+  wording:
+    if: If {{provider_name}} supplies workers for your core business
+    and: and your managers direct and supervise them like your own staff
+    then: then the arrangement can be treated as a sham and the workers as your employees, with every obligation an employer carries (OSH Code s. 57; Steel Authority of India v National Union Waterfront
+      Workers, SC, 2001).
+  conduct_slot: who_supervises_workers
+authorities:
+  law: OSH Code ss. 2(1)(p) and 57, in force from 21 Nov 2025.
+  reported_case: under the earlier law, the Supreme Court held that where a labour contract is a sham or camouflage, the workers are employees of the principal employer (Steel Authority of India v National
+    Union Waterfront Workers, 2001).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: how courts will treat a breach of s. 57 is not yet tested, and SAIL applies to sham arrangements, not to every breach.
+fix: a structure that separates outsourcing a service from supplying labour.
+v2_fires_note: user_role = customer, G4 is staffing or BPO, and the paragraph carries the tag core_activity.

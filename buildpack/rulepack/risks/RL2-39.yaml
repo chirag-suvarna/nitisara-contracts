@@ -1,0 +1,40 @@
+id: RL2-39
+pack_version: 1.0.0
+short_name: Misleading ad claims can be acted on against the advertiser and the agency
+shown_to: both, in agency work.
+trigger: category == 'agency'
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: Misleading ad claims can land on you, whoever wrote them
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{provider_name}} writes ad claims you cannot prove
+    and: and you approve the ads without checking the evidence
+    then: then the CCPA can order the ad withdrawn and impose penalties, and as the business that caused the ad you can be prosecuted, with up to two years in prison and a fine of up to ₹10 lakh (Consumer
+      Protection Act ss. 21 and 89; CCPA Guidelines, 2022).
+  conduct_slot: reviews_before_publishing
+- role: provider
+  group: other_side
+  severity: Serious
+  title: Misleading ad claims can land on you, whoever wrote them
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{customer_name}} gives you claims for its ads that it cannot prove
+    and: and you run them without asking for the evidence
+    then: then the CCPA guidelines hold the advertising agency to the same duty to make sure the claims are true, and {{customer_name}} will look to you when it is penalised (CCPA Guidelines, 2022, guideline
+      12).
+authorities:
+  law: Consumer Protection Act, 2019, ss. 2(28), 21 and 89. Guidelines for Prevention of Misleading Advertisements and Endorsements for Misleading Advertisements, 2022 (9 Jun 2022), guideline 12 (duties
+    of the advertiser and the advertising agency) and guideline 13 (endorsements).
+  reported_case: the Act and the guidelines impose these duties directly.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: an endorser who has exercised due diligence to verify the claims is not liable to the penalty (s. 21(5)).
+fix: written sign-off on every claim by the client, with the evidence for it, and an indemnity for claims the client supplied.
+v2_fires_note: G4 is marketing or creative agency.

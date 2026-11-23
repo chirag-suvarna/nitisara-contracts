@@ -1,0 +1,13 @@
+--- pack/tools/engine.py	2026-11-16 09:54:12.347514709 +0000
++++ packv3/tools/engine.py	2026-11-16 19:26:28.031279099 +0000
+@@ -86,7 +86,9 @@
+     f["group_role"] = {"pay": "pay for the work", "receive_direct": "receive or direct the work"}.get(a.get("group_answer"), "be involved")
+     f["their_arbitration"] = a.get("their_paper") == "yes_arbitration"
+     f["provider_gst_registered"] = bool(a.get("provider_gst_registered", True))
+-    f["scope_short"] = len(a.get("service_description", "")) < 300
++    # v3 (D-11): scope_check.py sets scope_state. Without it (old fixtures) the 300-character rule still applies.
++    f["scope_short"] = (a["scope_state"] == "vague") if a.get("scope_state") else len(a.get("service_description", "")) < 300
++    f["open_terms"] = list(a.get("open_terms", []))            # v3 (D-10): terms the user marked "not sure"; no risk reads this yet
+     f["sl_uptime"] = a.get("uptime_target", "none") not in ("none", None)
+     f["chat_only"] = a.get("support_channels") == "whatsapp_only"
+     f["user_city"] = a["user_city"]

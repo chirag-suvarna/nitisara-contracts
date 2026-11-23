@@ -1,0 +1,27 @@
+id: RL2-21
+pack_version: 1.0.0
+short_name: Disputes go to the other side's city
+shown_to: both, where the court city is not the user's city.
+trigger: '!court_home'
+variants:
+- role: any
+  group: other_side
+  severity: Serious
+  title: Any case against {{other_party_name}} happens in {{court_city}}
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{other_party_name}} breaks the contract and you have to sue
+    and: and you agree to the courts at {{court_city}} while your business is in {{user_city}}
+    then: then you must file and fight the case in {{court_city}}, and the courts in your own city will turn you away (Swastik Gases v Indian Oil Corporation, SC, 2013).
+authorities:
+  law: 'Swastik Gases (above). A.B.C. Laminart v A.P. Agencies (SC, 1989): parties cannot confer jurisdiction on a court that has none.'
+  reported_case: Swastik Gases, based in Jaipur, applied to the Rajasthan High Court. Its agreement said it was "subject to jurisdiction of the courts at Kolkata". The Supreme Court held that only the Kolkata
+    courts could hear it, and the application was dismissed with liberty to go there (Swastik Gases v Indian Oil, 3 Jul 2013).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: urgent interim relief may still be sought where the law allows (cl. 8.4).
+fix: a forum chosen with an eye to where you would have to enforce.
+v2_fires_note: court_city is not the user's office city (B5).

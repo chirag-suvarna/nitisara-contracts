@@ -1,0 +1,51 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "manifest.schema.json",
+ "title": "Rule pack manifest",
+ "type": "object",
+ "required": [
+  "pack_version",
+  "released_on",
+  "content_sources",
+  "files",
+  "sha256"
+ ],
+ "properties": {
+  "pack_version": {
+   "type": "string"
+  },
+  "released_on": {
+   "type": "string",
+   "format": "date"
+  },
+  "content_sources": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "revision"
+    ]
+   }
+  },
+  "files": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "sha256": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{64}$"
+   }
+  },
+  "signed_off_by": {
+   "type": [
+    "string",
+    "null"
+   ]
+  }
+ }
+}

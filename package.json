@@ -1,0 +1,64 @@
+{
+  "name": "contractgenerate",
+  "private": true,
+  "scripts": {
+    "build": "tsx scripts/build-preflight.ts && next build && tsx scripts/check-build-size.ts",
+    "dev": "next dev",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/unit/http-compress.test.ts tests/unit/http-limits.test.ts tests/unit/http-client-ip.test.ts tests/unit/http-respond.test.ts tests/unit/email-message.test.ts tests/unit/email-deliver.test.ts tests/unit/graphql-schema.test.ts tests/unit/mongo-options.test.ts tests/unit/latency.test.ts tests/unit/integration-props.test.ts tests/unit/project-slug.test.ts tests/unit/public-pages.test.ts tests/unit/public-social-links.test.ts tests/unit/auth-recent.test.ts tests/unit/auth-oauth.test.ts tests/unit/auth-email-template.test.ts tests/unit/staff-access.test.ts tests/unit/product-icon.test.ts tests/unit/production-readiness.test.ts tests/unit/health-response.test.ts tests/unit/env-contract.test.ts tests/edge/http-compress.test.ts tests/edge/http-limits.test.ts tests/edge/http-client-ip.test.ts tests/edge/http-respond.test.ts tests/edge/email-message.test.ts tests/edge/email-deliver.test.ts tests/edge/graphql-schema.test.ts tests/edge/integration-props.test.ts tests/edge/project-slug.test.ts tests/unit/contracts-domain.test.ts tests/edge/contracts-domain.test.ts tests/unit/contracts-product.test.ts tests/unit/product-release.test.ts tests/unit/sla-paragraph.test.ts tests/unit/sla-scope.test.ts tests/unit/sla-probes.test.ts tests/unit/sla-engine.test.ts tests/unit/sla-submission.test.ts tests/unit/sla-draft-input.test.ts tests/unit/sla-availability.test.ts tests/unit/billing-terms.test.ts tests/unit/billing-stripe.test.ts tests/unit/billing-subscriptions.test.ts tests/unit/razorpay.test.ts tests/unit/billing-webhooks.test.ts tests/edge/contracts-product.test.ts && vitest run",
+    "test:e2e": "playwright test && playwright test --config tests/visual/playwright.config.ts",
+    "test:visual": "playwright test --config tests/visual/playwright.config.ts",
+    "test:load": "vitest run tests/load",
+    "test:stress": "vitest run tests/stress",
+    "test:perf": "vitest run",
+    "check": "bash scripts/final-check.sh",
+    "infra:check": "tsx scripts/check-infra.ts",
+    "infra:check:live": "tsx scripts/check-infra.ts --live",
+    "mongo:seed-content": "tsx scripts/seed-product-content.ts"
+  },
+  "engines": {
+    "node": "^22.0.0 || ^24.0.0 || >=26.0.0"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1169.0",
+    "@hcaptcha/react-hcaptcha": "^2.2.0",
+    "@pdf-lib/standard-fonts": "^1.0.0",
+    "@sentry/nextjs": "^10.78.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.0",
+    "@upstash/qstash": "^2.12.2",
+    "@upstash/ratelimit": "^2.2.1",
+    "@upstash/redis": "^1.41.0",
+    "graphql": "^17.1.0",
+    "mongodb": "^7.9.1",
+    "mongoose": "^9.12.3",
+    "next": "^16.4.6",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.2",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.43.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.39.0",
+    "sentry": "^0.50.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.6"
+    }
+  }
+}

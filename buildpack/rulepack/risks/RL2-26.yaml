@@ -1,0 +1,22 @@
+id: RL2-26
+pack_version: 1.0.0
+short_name: Hold back a GST invoice for 180 days and you repay the credit
+shown_to: the user, on their own duties
+trigger: role == 'customer' && user_entity in ['company', 'llp']
+variants:
+- role: customer
+  group: own_duty
+  severity: Notable
+  title: Holding an invoice for 180 days costs you the GST credit
+  wording:
+    duty: If you hold back payment of a {{provider_name}} invoice for more than 180 days, then you must reverse the GST credit you claimed on it, with interest, until you pay (CGST Act s. 16(2)).
+authorities:
+  law: CGST Act, 2017, s. 16(2), second and third provisos, and s. 50; CGST Rules, 2017, r. 37.
+  reported_case: the statute imposes this directly.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: this does not apply to services taxed under reverse charge, or where you do not claim the credit.
+fix: paying the undisputed part on time, and a time limit for settling invoice disputes.
+v2_fires_note: user_role = customer and the user's B2 is a company or LLP.

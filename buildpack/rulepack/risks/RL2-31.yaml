@@ -1,0 +1,27 @@
+id: RL2-31
+pack_version: 1.0.0
+short_name: Your liability limit is a year's revenue, not a year's profit
+shown_to: provider that is a company or LLP.
+trigger: role == 'provider' && user_entity in ['company', 'llp']
+variants:
+- role: provider
+  group: other_side
+  severity: Notable
+  title: One claim by {{customer_name}} can wipe out years of profit
+  tier: B
+  ranking_value: cap_amount
+  wording:
+    if: If {{customer_name}} brings a claim for a failure in your service
+    and: and you price the deal on a normal margin
+    then: then you can be liable for up to ₹{{cap_amount}}, or ₹{{super_cap_amount}} for a breach of confidentiality or data. That is a year's fees, not a year's profit (free draft cl. 7.2 and 7.3; Bharathi
+      Knitting v DHL, SC, 1996).
+authorities:
+  law: free draft cl. 7.2 and 7.3; Contract Act s. 73.
+  reported_case: in Bharathi Knitting v DHL (SC, 9 May 1996), the Court applied a signed limit of liability as written (see RL2-16).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the customer must still prove its loss. For fraud or wilful misconduct there is no limit.
+fix: a cap sized to your margin or your insurance, and professional indemnity cover.
+v2_fires_note: user_role = provider and the user's B2 is a company or LLP.

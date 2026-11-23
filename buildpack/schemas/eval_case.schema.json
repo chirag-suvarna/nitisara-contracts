@@ -1,0 +1,66 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "eval_case.schema.json",
+ "title": "Extraction evaluation case",
+ "type": "object",
+ "required": [
+  "id",
+  "role",
+  "user_name",
+  "other_name",
+  "messages",
+  "expected"
+ ],
+ "properties": {
+  "id": {
+   "type": "string"
+  },
+  "role": {
+   "enum": [
+    "provider",
+    "customer"
+   ]
+  },
+  "user_name": {
+   "type": "string"
+  },
+  "other_name": {
+   "type": "string"
+  },
+  "language_notes": {
+   "type": "string"
+  },
+  "messages": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "from",
+     "text"
+    ],
+    "properties": {
+     "from": {
+      "enum": [
+       "user",
+       "assistant"
+      ]
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "expected": {
+   "type": "object",
+   "description": "slot -> expected value; slots absent here must be extracted as null (not settled)"
+  },
+  "must_not_extract": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

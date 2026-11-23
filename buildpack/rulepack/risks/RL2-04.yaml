@@ -1,0 +1,30 @@
+id: RL2-04
+pack_version: 1.0.0
+short_name: You stay responsible for your vendor's handling of personal data
+shown_to: customer sharing personal data.
+trigger: role == 'customer' && personal_data == 'yes'
+variants:
+- role: customer
+  group: other_side
+  severity: Critical
+  title: If {{provider_name}} leaks your data, the penalty is yours
+  tier: A
+  ranking_value: 2500000000
+  wording:
+    if: If {{provider_name}} suffers a breach of the personal data you give it
+    and: and you hand the data over on its word that it is secure
+    then: then from May 2027 you face the penalty, up to ₹250 crore, because the law makes you responsible for your vendor whatever the contract says. Your claim against {{provider_name}} stops at about
+      ₹{{super_cap_amount}} (DPDP Act s. 8(1) and (5) and Schedule; free draft cl. 7.3).
+  conduct_slot: checked_data_security
+authorities:
+  law: DPDP Act, 2023, ss. 8(1), 8(2), 8(5), 8(6) and the Schedule. Section 8 commences 18 months after the Rules were notified on 13 Nov 2025, that is, in May 2027. Until then, IT Act s. 43A and the SPDI
+    Rules, 2011 apply to sensitive data.
+  reported_case: the statute imposes this automatically. Section 8(1) makes the data fiduciary responsible "irrespective of any agreement to the contrary", including for processing "on its behalf by a Data
+    Processor".
+  status: prospective
+  status_note: DPDP Act s. 8 and penalties apply from May 2027 (18 months after the Rules of 13 Nov 2025).
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the figures are ceilings; the Board fixes the actual penalty with regard to the factors in s. 33(2).
+fix: a processing agreement setting a security standard, audit, approval of sub-processors, breach notice timed to your own duty, and deletion.
+v2_fires_note: user_role = customer and H1 = yes.

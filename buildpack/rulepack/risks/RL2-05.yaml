@@ -1,0 +1,39 @@
+id: RL2-05
+pack_version: 1.0.0
+short_name: Sensitive data, children's data or data leaving India
+shown_to: both, where the data includes {{sensitive_data_categories}}, children's data, or data leaving India.
+trigger: personal_data == 'yes' && (sensitive_data || data_abroad)
+variants:
+- role: customer
+  group: other_side
+  severity: Critical
+  title: Sensitive data in this deal can cost you crores
+  tier: A
+  ranking_value: 2000000000
+  wording:
+    if: If {{provider_name}} mishandles the {{sensitive_data_categories}} or moves your data outside India
+    and: and you share it without checking how and where it will be held
+    then: then from May 2027 you answer for it, with penalties of up to ₹250 crore for failed security safeguards and up to ₹200 crore for breaking the rules on children's data (DPDP Act ss. 8, 9 and 16,
+      and Schedule).
+  conduct_slot: checked_data_security
+- role: provider
+  group: other_side
+  severity: Critical
+  title: Sensitive data in this deal can cost you crores
+  tier: A
+  ranking_value: super_cap_amount
+  wording:
+    if: If {{customer_name}} hands you {{sensitive_data_categories}} without the consents the law requires
+    and: and you process it on its instructions without asking
+    then: then the affected people can claim compensation from you if your security was negligent, while section 43A of the IT Act remains in force, and no limit in this contract binds them (IT Act s. 43A;
+      SPDI Rules, 2011).
+authorities:
+  law: DPDP Act ss. 9 and 16 and the Schedule. SPDI Rules, 2011, r. 3. RBI, Storage of Payment System Data (6 Apr 2018).
+  reported_case: the statutes and rules impose these duties automatically.
+  status: prospective
+  status_note: DPDP penalties from May 2027; IT Act s. 43A and SPDI Rules apply until then.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: no country has to be restricted under s. 16 for this text to hold, because it states the rule, not a list.
+fix: safeguards and consent flows specific to the data category, and data-location terms.
+v2_fires_note: H1 = yes, and H3 lists any item other than None, or H4 = may leave India.

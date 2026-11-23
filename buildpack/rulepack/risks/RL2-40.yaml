@@ -1,0 +1,28 @@
+id: RL2-40
+pack_version: 1.0.0
+short_name: A carrier's liability for lost goods is capped by law
+shown_to: customer of logistics or delivery.
+trigger: role == 'customer' && category == 'logistics'
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: If {{provider_name}} loses your goods, the law caps what you get back
+  tier: A
+  ranking_value: annual_fee_value
+  wording:
+    if: If {{provider_name}} loses or damages your goods in transit
+    and: and you hand them over without declaring their value in the goods forwarding note
+    then: then its liability is limited by law to ten times the freight, and you cannot sue at all unless you give written notice within 180 days of booking (Carriage by Road Act ss. 10 and 16; Carriage
+      by Road Rules, 2011, r. 12).
+authorities:
+  law: Carriage by Road Act, 2007, ss. 8, 10, 11, 12 and 16; Carriage by Road Rules, 2011, r. 12(1).
+  reported_case: the Rajasthan High Court held that a claim bill was not the written notice that s. 16 requires, and the suit against the transporter for the lost consignment could not proceed (Amrit Transport
+    Company v Oriental Insurance, Raj HC, reported Jan 2025).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the Act applies to a common carrier, not to a provider that only arranges logistics without carrying the goods. Once loss is shown, the carrier must prove it was not negligent (s. 12(2)).
+fix: declaring the value in every goods forwarding note, agreeing the higher risk rate where the goods justify it, and insuring them.
+v2_fires_note: user_role = customer and G4 is logistics or delivery.

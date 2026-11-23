@@ -1,0 +1,147 @@
+{
+ "answers": {
+  "role": "provider",
+  "user_name": "Pixel Lane Studio",
+  "other_name": "Harbour Foods Private Limited",
+  "email": "hello@pixellane.in",
+  "category": "agency",
+  "service_description": "Monthly social media management: 12 posts and 4 reels a month, paid ad campaign setup and a monthly report.",
+  "exclusions": "ad spend, photo shoots and influencer fees",
+  "effective_date": "2026-12-01",
+  "initial_term_months": 12,
+  "fee_amount": 75000,
+  "fee_unit": "month",
+  "billing_frequency": "monthly",
+  "billing_timing": "after_period",
+  "payment_days": 30,
+  "support_channels": "whatsapp_only",
+  "termination_notice_days": 30,
+  "personal_data": "contact_only",
+  "user_city": "Navi Mumbai",
+  "court_city": "Bengaluru",
+  "user_entity_answer": "proprietorship",
+  "provider_msme": "not_sure",
+  "their_paper": "no",
+  "customer_type": "none",
+  "security_asked": false,
+  "group_answer": "no",
+  "subcontractors": true
+ },
+ "free_three": [
+  "RL2-03",
+  "RL2-15",
+  "RL2-39"
+ ],
+ "ranked": [
+  {
+   "rank": 1,
+   "id": "RL2-03",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Serious",
+   "ranking_rupees": 1800000.0,
+   "title": "A claim by Harbour Foods Private Limited can reach your personal assets",
+   "text": "If Harbour Foods Private Limited brings a claim against you for a breach of confidentiality or data, and you run the business as a sole proprietorship, then a successful claim can be recovered from your personal assets, up to about ₹18,00,000, including lost profit. A proprietorship is only a trade name for its owner, and each partner is liable for all of the firm's debts (free draft cl. 7.3; Partnership Act s. 25; Ashok Transport Agency v Awadhesh Kumar, SC, 1998)."
+  },
+  {
+   "rank": 2,
+   "id": "RL2-15",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Serious",
+   "ranking_rupees": 900000.0,
+   "title": "Your freelancers own what you are selling to Harbour Foods Private Limited",
+   "text": "If Harbour Foods Private Limited demands proof that it owns the work, or a freelancer you used claims it, and you used freelancers without written copyright assignments, then each freelancer owns the part they made, and you cannot pass to Harbour Foods Private Limited rights you never received (Copyright Act ss. 17 and 19(1); Shakti Sagar v The Delhi Law House, Del HC, 2026)."
+  },
+  {
+   "rank": 3,
+   "id": "RL2-39",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Serious",
+   "ranking_rupees": 900000.0,
+   "title": "Misleading ad claims can land on you, whoever wrote them",
+   "text": "If Harbour Foods Private Limited gives you claims for its ads that it cannot prove, and you run them without asking for the evidence, then the CCPA guidelines hold the advertising agency to the same duty to make sure the claims are true, and Harbour Foods Private Limited will look to you when it is penalised (CCPA Guidelines, 2022, guideline 12)."
+  },
+  {
+   "rank": 4,
+   "id": "RL2-20",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Serious",
+   "ranking_rupees": 675000.0,
+   "title": "Harbour Foods Private Limited can walk away in 30 days",
+   "text": "If Harbour Foods Private Limited ends the contract on 30 days' notice in month three, and you hire or commit people for the full 12 months, then you are paid only for the work done and the notice period, and lose about ₹6,75,000 of the contract. A court will not award more, even if the termination was wrongful (IOC v Amritsar Gas Service, SC, 1990)."
+  },
+  {
+   "rank": 5,
+   "id": "RL2-11",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 167500.0,
+   "title": "If Harbour Foods Private Limited pays late, you may have no fast way to collect",
+   "text": "If Harbour Foods Private Limited pays months late, and you have not registered on Udyam before signing, then you may lose the MSME protections: payment within 45 days, compound interest at about 17.25% a year, and recovery through the MSME Facilitation Council instead of a slow civil suit. Courts have refused them for work done before registration, though the Supreme Court has referred the question to a larger bench (Silpi Industries, SC, 2021; NBCC v State of West Bengal, SC, 2025)."
+  },
+  {
+   "rank": 6,
+   "id": "RL2-13",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 75000.0,
+   "title": "Harbour Foods Private Limited can get extra work from you for free",
+   "text": "If Harbour Foods Private Limited asks for extra work or refuses to sign off a milestone, and you do the extra work on a call or WhatsApp request without a written price, then you may not be paid for it, because clause 1.2 covers only work agreed in writing, and courts refuse separate claims where a contract already covers the work (Sports Authority of Assam v Larsen and Toubro, Gau HC, 2022; MTNL v Tata Communications, SC, 2019)."
+  },
+  {
+   "rank": 7,
+   "id": "RL2-19",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 75000.0,
+   "title": "Your WhatsApp proof may not count in court",
+   "text": "If Harbour Foods Private Limited denies a complaint, an approval or a promise, and you have it only in WhatsApp chats, then the chats cannot be read as evidence without a certificate under section 63(4) of the Bharatiya Sakshya Adhiniyam, and a notice sent on WhatsApp is not valid under clause 9.1 (Dell International Services v Adeel Feroze, Del HC, 2024)."
+  },
+  {
+   "rank": 8,
+   "id": "RL2-21",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 75000.0,
+   "title": "Any case against Harbour Foods Private Limited happens in Bengaluru",
+   "text": "If Harbour Foods Private Limited breaks the contract and you have to sue, and you agree to the courts at Bengaluru while your business is in Navi Mumbai, then you must file and fight the case in Bengaluru, and the courts in your own city will turn you away (Swastik Gases v Indian Oil Corporation, SC, 2013)."
+  },
+  {
+   "rank": 9,
+   "id": "RL2-29",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 167500.0,
+   "title": "Promises of payment can cost you the whole debt",
+   "text": "If Harbour Foods Private Limited keeps saying payment is coming next week, and you keep chasing on calls and WhatsApp without getting a signed acknowledgment of the amount due, then each unpaid invoice becomes unrecoverable three years after it fell due. Reminders do not extend that time (Limitation Act ss. 3, 18 and 19)."
+  },
+  {
+   "rank": 10,
+   "id": "RL2-38",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Serious",
+   "ranking_rupees": 0,
+   "title": "Unlicensed material makes you an infringer",
+   "text": "If you use images, fonts, music, templates or code outside their licence terms, then you and Harbour Foods Private Limited can both be sued, and doing it knowingly is a criminal offence punishable with six months to three years in prison, which the police can act on without a warrant (Copyright Act ss. 51 and 63; Knit Pro International v State of NCT of Delhi, SC, 2022)."
+  },
+  {
+   "rank": 11,
+   "id": "RL2-30",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Notable",
+   "ranking_rupees": 0,
+   "title": "A suit without mediation is thrown out",
+   "text": "If you file a suit over this agreement without first applying for mediation under section 12A of the Commercial Courts Act, then the court will reject it, and you start again months later (Patil Automation v Rakheja Engineers, SC, 2022; Dhanbad Fuels v Union of India, SC, 2025)."
+  }
+ ]
+}

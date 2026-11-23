@@ -1,0 +1,40 @@
+{"id": "SS-01", "text": "We provide digital marketing services.", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-02", "text": "12 posts and 4 reels every month, plus ad campaign setup.", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-03", "text": "12 posts and 4 reels a month", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-04", "text": "Social media management", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-05", "text": "All IT support", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-06", "text": "IT support for 25 computers and 2 servers, weekdays 10 to 6", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-07", "text": "Website development", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-08", "text": "Design and build a 10 page website with a contact form", "expect": "specific", "fee_unit": "milestone", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-09", "text": "Build an Android app for food ordering", "expect": "specific", "fee_unit": "milestone", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-10", "text": "Software development", "expect": "vague", "fee_unit": "milestone", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-11", "text": "Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-12", "text": "Housekeeping", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-13", "text": "Daily housekeeping of 3 floors with 6 staff", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-14", "text": "Bookkeeping and GST filing", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-15", "text": "Monthly bookkeeping, GST returns and TDS returns every quarter", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-16", "text": "General consulting as required", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-17", "text": "HR consulting: 2 workshops a month and a policy handbook", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-18", "text": "Manpower supply", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-19", "text": "Supply of 15 data entry operators in one shift", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-20", "text": "Delivery of parcels within Mumbai, up to 300 parcels a month", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-21", "text": "Logistics support", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-22", "text": "Transport services and other related work", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-23", "text": "Payroll processing for 120 employees every month", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-24", "text": "Customer support", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-25", "text": "Customer support on phone and email, 9 to 9, six days a week", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-26", "text": "SEO, 8 blogs a month and 20 backlinks", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-27", "text": "SEO and whatever marketing help they need", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-28", "text": "Photography for 2 product shoots a month, 30 edited photos each", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-29", "text": "Video editing", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-30", "text": "4 corporate videos of 2 minutes each", "expect": "specific", "fee_unit": "milestone", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-31", "text": "Access to our HR software for their team", "expect": "specific", "fee_unit": "month", "category": "saas", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-32", "text": "Cloud software subscription", "expect": "vague", "fee_unit": "month", "category": "saas", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-33", "text": "AMC for 14 air conditioners, 4 services a year", "expect": "specific", "fee_unit": "year", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-34", "text": "Annual maintenance", "expect": "vague", "fee_unit": "year", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-35", "text": "Content writing, 10 articles of 1000 words every month", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-36", "text": "12 posts, 4 reels and other marketing support", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-37", "text": "Security guards", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-38", "text": "ERP implementation with data migration and user training", "expect": "specific", "fee_unit": "milestone", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-39", "text": "Legal and compliance support", "expect": "vague", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}
+{"id": "SS-40", "text": "Canteen service: lunch for 80 staff on working days", "expect": "specific", "fee_unit": "month", "label_status": "DRAFT, awaiting advocate"}

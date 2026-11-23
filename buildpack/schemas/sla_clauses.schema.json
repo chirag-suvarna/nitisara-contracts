@@ -1,0 +1,66 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "sla_clauses.schema.json",
+ "type": "object",
+ "required": [
+  "pack_version",
+  "clauses"
+ ],
+ "properties": {
+  "pack_version": {
+   "type": "string"
+  },
+  "source": {
+   "type": "string"
+  },
+  "conditional_syntax": {
+   "type": "string"
+  },
+  "clauses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "heading",
+     "text",
+     "placeholders",
+     "conditions",
+     "risks_relying_on_it"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "heading": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "placeholders": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "conditions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "has_else": {
+      "type": "boolean"
+     },
+     "risks_relying_on_it": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  }
+ }
+}

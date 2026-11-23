@@ -1,0 +1,221 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "intake_answers.schema.json",
+ "title": "Intake answers (pre-chat form, deal slots, probes)",
+ "type": "object",
+ "required": [
+  "role",
+  "user_name",
+  "other_name",
+  "email",
+  "category",
+  "service_description",
+  "fee_amount",
+  "user_city"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "role": {
+   "enum": [
+    "provider",
+    "customer"
+   ]
+  },
+  "user_name": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 160
+  },
+  "other_name": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 160
+  },
+  "email": {
+   "type": "string",
+   "format": "email"
+  },
+  "category": {
+   "enum": [
+    "it_support",
+    "saas",
+    "software",
+    "bpo",
+    "facility",
+    "logistics",
+    "agency",
+    "consulting",
+    "staffing"
+   ]
+  },
+  "service_description": {
+   "type": "string",
+   "minLength": 10,
+   "maxLength": 4000
+  },
+  "exclusions": {
+   "type": "string",
+   "maxLength": 1000
+  },
+  "effective_date": {
+   "type": "string",
+   "format": "date"
+  },
+  "initial_term_months": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 120
+  },
+  "fee_amount": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "fee_unit": {
+   "enum": [
+    "month",
+    "year",
+    "milestone"
+   ]
+  },
+  "milestones_per_year": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 52
+  },
+  "billing_frequency": {
+   "enum": [
+    "monthly",
+    "quarterly"
+   ]
+  },
+  "billing_timing": {
+   "enum": [
+    "after_period",
+    "in_advance"
+   ]
+  },
+  "payment_days": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 180
+  },
+  "uptime_target": {
+   "enum": [
+    "none",
+    "99",
+    "99.5",
+    "99.9"
+   ]
+  },
+  "support_channels": {
+   "enum": [
+    "email_phone",
+    "email_portal",
+    "whatsapp_only"
+   ]
+  },
+  "termination_notice_days": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 365
+  },
+  "onsite": {
+   "type": "boolean"
+  },
+  "personal_data": {
+   "enum": [
+    "no",
+    "contact_only",
+    "yes"
+   ]
+  },
+  "user_city": {
+   "type": "string",
+   "minLength": 2
+  },
+  "court_city": {
+   "type": "string",
+   "minLength": 2
+  },
+  "user_entity_answer": {
+   "enum": [
+    "proprietorship",
+    "partnership",
+    "company",
+    "llp",
+    "trust_society"
+   ]
+  },
+  "firm_registered": {
+   "enum": [
+    "yes",
+    "no",
+    "not_sure"
+   ]
+  },
+  "provider_msme": {
+   "enum": [
+    "yes",
+    "no",
+    "not_sure"
+   ]
+  },
+  "their_paper": {
+   "enum": [
+    "no",
+    "yes_arbitration",
+    "yes_no_arbitration",
+    "not_sure"
+   ]
+  },
+  "customer_type": {
+   "enum": [
+    "none",
+    "bank_nbfc",
+    "insurer",
+    "sebi",
+    "telecom",
+    "government",
+    "abroad",
+    "consumer"
+   ]
+  },
+  "sensitive_categories": {
+   "type": "array",
+   "uniqueItems": true,
+   "items": {
+    "enum": [
+     "none",
+     "bank_card",
+     "health",
+     "biometrics",
+     "passwords",
+     "children",
+     "abroad"
+    ]
+   }
+  },
+  "security_asked": {
+   "type": "boolean"
+  },
+  "group_answer": {
+   "enum": [
+    "no",
+    "pay",
+    "receive_direct"
+   ]
+  },
+  "guards": {
+   "type": "boolean"
+  },
+  "subcontractors": {
+   "type": "boolean"
+  },
+  "core_activity": {
+   "type": "boolean"
+  },
+  "provider_gst_registered": {
+   "type": "boolean"
+  }
+ }
+}

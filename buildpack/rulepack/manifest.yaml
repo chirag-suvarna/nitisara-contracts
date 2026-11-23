@@ -1,0 +1,105 @@
+pack_version: 1.0.0
+released_on: '2026-11-07'
+status: draft, not for production until signed_off_by is set
+content_sources:
+- name: Claude Docs project 58638558-3792-4a8a-b427-327ae83babaf, tab Free SLA draft
+  revision: rev 10
+- name: same project, tab Free intake (lean)
+  revision: rev 2
+- name: same project, tab Risk Library v2
+  revision: rev 45 (entries extracted 6 Nov 2026)
+- name: same project, tab Risk Library v3
+  revision: rev 1
+- name: tools/trigger_test_reference.py
+  revision: run 3, seeds 20261106 and 20261107
+files:
+- chat/conduct_slots.yaml
+- chat/intake.yaml
+- risks/RL2-01.yaml
+- risks/RL2-02.yaml
+- risks/RL2-03.yaml
+- risks/RL2-04.yaml
+- risks/RL2-05.yaml
+- risks/RL2-06.yaml
+- risks/RL2-07.yaml
+- risks/RL2-09.yaml
+- risks/RL2-11.yaml
+- risks/RL2-12.yaml
+- risks/RL2-13.yaml
+- risks/RL2-14.yaml
+- risks/RL2-15.yaml
+- risks/RL2-16.yaml
+- risks/RL2-17.yaml
+- risks/RL2-18.yaml
+- risks/RL2-19.yaml
+- risks/RL2-20.yaml
+- risks/RL2-21.yaml
+- risks/RL2-22.yaml
+- risks/RL2-23.yaml
+- risks/RL2-24.yaml
+- risks/RL2-25.yaml
+- risks/RL2-26.yaml
+- risks/RL2-27.yaml
+- risks/RL2-28.yaml
+- risks/RL2-29.yaml
+- risks/RL2-30.yaml
+- risks/RL2-31.yaml
+- risks/RL2-32.yaml
+- risks/RL2-33.yaml
+- risks/RL2-34.yaml
+- risks/RL2-35.yaml
+- risks/RL2-36.yaml
+- risks/RL2-37.yaml
+- risks/RL2-38.yaml
+- risks/RL2-39.yaml
+- risks/RL2-40.yaml
+- sla/clauses.yaml
+- sla/placeholders.yaml
+- values.yaml
+- sla/template.md
+sha256:
+  chat/conduct_slots.yaml: 0ced6357f4ce20fd5cb33c53472d4e0197de01e7482cf2befb1740feabd540c1
+  chat/intake.yaml: 1ed6cf9304ce85ec7a5388ab1c45e71db190951e931cfeb3bfe721cbd72e4098
+  risks/RL2-01.yaml: fb601d20d31cc3f2f2a6650984d34a225d0b873f9176665c4541347b5417769d
+  risks/RL2-02.yaml: 7248885da2d12cae4b84b401fee57decf9e924d6fcbccedeabf5dea6cdbdc459
+  risks/RL2-03.yaml: 38625ce0af69e828c42ac19aa96bdaddc336ce1c2ec1999b52660a117c16e37c
+  risks/RL2-04.yaml: 24fc866177acaa4b98e93f10b19c5c2351ff83dbfac110a9d793f5f422f87209
+  risks/RL2-05.yaml: 046e1ab1b84776d994291f64e68f6a39ce8d3d2921d4e2bef70e3a793898f0e5
+  risks/RL2-06.yaml: 009fac2a45194fb06802242f5bc65fd57cc6358f21c9ea41a91662708b22035c
+  risks/RL2-07.yaml: 85d9bf2e7fd98ce78987c00bef772f59b9795da6f11c47d6392c0884bc809263
+  risks/RL2-09.yaml: ec625bb5c9f5a745d709f37196f7bfc8fba27711df713f198fb70834da463eee
+  risks/RL2-11.yaml: 9532f2531a8e1dda6e62d13498b200cd1ef826bd4a26389b78dd111ca86b0224
+  risks/RL2-12.yaml: c30ad588fd576706003b9d856047089529fd85a57b71c1269bb5ff67f146654e
+  risks/RL2-13.yaml: 848f8b8a501973b089ec3a90b21c907e04765626a663eafe348e316ea441d04f
+  risks/RL2-14.yaml: 223e199d87716c915f5d6c7389f93103461bec37989c0b9e76b8bfb9188da35a
+  risks/RL2-15.yaml: b7f9ff2a38a2f96718997ff6addc708a770219602dce03d595010c3eaa9536bf
+  risks/RL2-16.yaml: 5162944520e709888b1c91c38af8f225176707be8a4b564e2e96dc542590f302
+  risks/RL2-17.yaml: 398373dd22de828949a602ec8d27a27fdcd78d98f2d4999bcfceeed251f29875
+  risks/RL2-18.yaml: 57579ae2e304c7b1073a4a5715ff0fade441f2342cbead7165ec4af173f30e84
+  risks/RL2-19.yaml: 0401ed37d3011abe7af968527c07eb0d38bfb4c3a4cb4dbe0053ac53084e0c7c
+  risks/RL2-20.yaml: 24a9cff084a4d353469b799c3c3adcf94bba4c7b7ece4c9f657b47b406654b72
+  risks/RL2-21.yaml: b994be45d427248e2307c38afb96b842a71599e97f16dd4cac6924f8cd366e01
+  risks/RL2-22.yaml: 41d1f9c26ae3ee90b3847ea8b05f65564c199f10ac377133e89471b04b89f3af
+  risks/RL2-23.yaml: 686b0ce18d6f7942db75e6b1c1eb37677383f74c594326ec0c0c972d6a7570ea
+  risks/RL2-24.yaml: f041d474fc5c16771bd0126ae29e039092cb145d46e295053a1b800aa2812ce3
+  risks/RL2-25.yaml: fff4366eb2d866a8ca2c8f3d24fe313bfcedd682e011344d5d1304488ad45d33
+  risks/RL2-26.yaml: 9c204f6f6dd8a985c28b58b3e69663b033202b7296f91dafd389b5516be795e0
+  risks/RL2-27.yaml: 785c3920d7cdc98d9fd7c24a4072817fecba3d7472df10ef8b49dfffd1e8db65
+  risks/RL2-28.yaml: fcdc977bf51e8aaaa13035603e98692368264c9f24b518586bb11f93bacd97c5
+  risks/RL2-29.yaml: 9de80ef7028c395261e45e1d7bbdbf8ef479511d687a11c9ab8bd8ddd1310d3a
+  risks/RL2-30.yaml: cff450a3d4242b9a7f1a1b39ac812b0bc44b9a9723a02ecd839a3edbbbcdebf3
+  risks/RL2-31.yaml: 6a1dd5b852065bd6a2e1fc9d25ba16b3cb2594efb3308185f1bab7711438df2c
+  risks/RL2-32.yaml: 2650cf8410f25e4cd96748e10fa1c37d14fedf8ae732d7f3c100749fbb34ed5b
+  risks/RL2-33.yaml: 8ba917eb7c1fc87b927d6c01024200f09b5f9c3f72d2922ef46f5a0a2379ba6e
+  risks/RL2-34.yaml: 4c98699b1b6244decd4bcd23e7b140ef624edd8d75477d1ba8928a44b465ddc8
+  risks/RL2-35.yaml: 73958686b8178c00d65d71c79880e01e4f95b1171861dcc6cd61f0a701e60709
+  risks/RL2-36.yaml: 55ecfb40addcb4a332422ce0f4a8b97eed76e5800460842e435122b04f526e95
+  risks/RL2-37.yaml: 593f7ff63bc7258d75e3a7dfacb43d8ecec79eab386b2b1b7e19d79af594b08b
+  risks/RL2-38.yaml: 7426779bc4f140531387c91999d87d1d89f3ade8ff874ccc2b00f3f9d1461353
+  risks/RL2-39.yaml: 0a4ced3070177f974567c1a52a5eee8d72624a909026c22597a86b14558af971
+  risks/RL2-40.yaml: c0d3a2fb1078aa2a5ff0fcf3d354ec32ce4c43b33324959692be23d2d277427f
+  sla/clauses.yaml: 99b1c09f5818d2773e374c514fdc76a3e664c70718ef8c9c0f0951c43957699f
+  sla/placeholders.yaml: 704bfd575da6143f7e67514d23976a8b354833a20e544447c61fdd49bfad92e3
+  values.yaml: edba5654202ab3f4da7502b67445658983b76277a58d3f97e3e1340cb51bb5cc
+  sla/template.md: 444da5cb4d2f1f9c8cc269feb7178baf7aef18e2cf5798a36eaf80832ea72a8d
+signed_off_by: null

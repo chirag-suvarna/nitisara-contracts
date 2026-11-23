@@ -1,0 +1,31 @@
+.preview { min-width: 0; display: grid; align-content: start; justify-items: start; gap: var(--space-3); }
+.pages { display: grid; gap: var(--space-3); width: 100%; }
+.page, .readable { width: 100%; background: var(--paper-bg); color: #1c1c1e; border: 1px solid var(--paper-line); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.page { display: block; height: auto; fill: #000; font-family: "Times New Roman", Times, serif; font-kerning: none; }
+.readable { padding: var(--space-6); overflow-wrap: anywhere; font: var(--text-base)/1.6 var(--serif); }
+.readable p { margin: 0 0 10px; white-space: pre-wrap; }
+.readable h4 { margin: 16px 0 4px; font-size: 1.02rem; }
+.libraryDialog { width: min(1040px, calc(100vw - 24px)); }
+.libraryDialog h2 { overflow-wrap: anywhere; }
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.versions h3 { margin: 0 0 10px; }
+
+.risks { align-self: start; padding: 16px 16px 6px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: none; }
+.risks h4 { margin: 0 0 3px; color: var(--accent-ink); font-size: .94rem; font-weight: 800; }
+.risks > p { margin: 0 0 8px; color: var(--ink-2); font-size: .77rem; line-height: 1.5; }
+.risks ul { margin: 0; padding: 0; list-style: none; }
+.riskItem { border-top: 1px dashed var(--line); }
+.riskItem:first-child { border-top: 0; }
+.riskButton { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 10px 2px; border: 0; background: transparent; color: var(--ink); text-align: left; }
+.riskLevel { min-width: 54px; flex: none; margin-top: 2px; padding: 3px 7px; border-radius: 999px; font: 800 9px/1.2 var(--font); letter-spacing: .07em; text-align: center; text-transform: uppercase; }
+.riskLevel[data-level="High"] { background: #fdecea; color: #b42318; }
+.riskLevel[data-level="Medium"] { background: var(--soft-amber); color: var(--amber); }
+.riskLevel[data-level="Low"] { border: 1px solid var(--line); background: var(--card-2); color: var(--ink-2); }
+.riskTitle { flex: 1; font-size: .83rem; font-weight: 700; line-height: 1.35; }
+.riskChevron { display: grid; width: 28px; height: 28px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--card-2); color: var(--ink-3); transition: transform .18s, color .18s; }
+.riskChevron svg { width: 14px; height: 14px; }
+.riskItem[data-open="true"] .riskChevron { transform: rotate(180deg); color: var(--ink); }
+.riskDescription { padding: 0 4px 12px 65px; }
+.riskDescription[hidden] { display: none; }
+.riskDescription p { margin: 0; color: var(--ink-2); font-size: .79rem; line-height: 1.55; }
+@media (max-width: 480px) { .riskDescription { padding-left: 2px; } }

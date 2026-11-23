@@ -1,0 +1,29 @@
+id: RL2-20
+pack_version: 1.0.0
+short_name: 'Ending on notice: you get the notice period, not the rest of the term'
+shown_to: provider with a short notice period on a long term.
+trigger: role == 'provider' && termination_notice_days <= 30 && initial_term_months >= 12
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: '{{customer_name}} can walk away in {{termination_notice_days}} days'
+  tier: B
+  ranking_value: walkaway_loss
+  wording:
+    if: If {{customer_name}} ends the contract on {{termination_notice_days}} days' notice in month three
+    and: and you hire or commit people for the full {{initial_term_months}} months
+    then: then you are paid only for the work done and the notice period, and lose about ₹{{walkaway_loss}} of the contract. A court will not award more, even if the termination was wrongful (IOC v Amritsar
+      Gas Service, SC, 1990).
+  conduct_slot: hiring_for_contract
+authorities:
+  law: free draft cl. 6.2 and 6.4. Specific Relief Act, 1963, s. 14 (a contract determinable by its nature is not specifically enforced).
+  reported_case: Indian Oil terminated an LPG distributorship. An arbitrator ordered restoration and compensation. The Supreme Court held that because the agreement could be ended on 30 days' notice, the
+    only relief was compensation for those 30 days (IOC v Amritsar Gas Service, 19 Nov 1990).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: fees for services already provided remain payable (cl. 6.4).
+fix: a lock-in period, a termination fee, or recovery of set-up costs.
+v2_fires_note: user_role = provider, termination_notice_days is 30 or less, and initial_term_months is 12 or more.

@@ -1,0 +1,24 @@
+id: RL2-30
+pack_version: 1.0.0
+short_name: A court case must start with mediation, or it is thrown out
+shown_to: the user, on their own duties
+trigger: annual_fee_value >= 300000.0
+variants:
+- role: any
+  group: own_duty
+  severity: Notable
+  title: A suit without mediation is thrown out
+  wording:
+    duty: If you file a suit over this agreement without first applying for mediation under section 12A of the Commercial Courts Act, then the court will reject it, and you start again months later (Patil
+      Automation v Rakheja Engineers, SC, 2022; Dhanbad Fuels v Union of India, SC, 2025).
+authorities:
+  law: Commercial Courts Act, 2015, ss. 2(1)(c), 2(1)(i), 12 and 12A; CPC O. VII r. 11.
+  reported_case: in Patil Automation v Rakheja Engineers (SC, 17 Aug 2022), the Court held s. 12A mandatory and directed that plaints filed without it from 20 Aug 2022 be rejected. Dhanbad Fuels v Union
+    of India (SC, 15 May 2025) reaffirmed that, and said a court can reject such a plaint even if the defendant does not object.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: a suit seeking urgent interim relief may be filed without mediation, but the court tests whether the urgency is real (Yamini Manohar v T.K.D. Keerthi, SC, 2023).
+fix: starting mediation as soon as the talks under cl. 8.2 fail.
+v2_fires_note: annual_fee_value is ₹3 lakh or more.

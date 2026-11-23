@@ -1,0 +1,333 @@
+pack_version: 1.0.0
+source: Claude Docs tab 'Free SLA draft' rev 10
+conditional_syntax: '`[IF expr]` text `[ELSE]` text `[END IF]`; expr is a derived-fact name or ''name = Value'''
+clauses:
+- id: '1.1'
+  heading: Services
+  text: The Service Provider shall provide the services described in Part A of the Schedule (the "**Services**") to the Customer, with reasonable skill and care and in line with all laws that apply to it.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '1.2'
+  heading: Services
+  text: Anything not described in the Schedule is not included, unless both parties agree to it in writing, including the fee for it.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-13
+- id: '2'
+  heading: Term
+  text: This Agreement starts on {{effective_date}} and continues for {{initial_term_months}} months, unless it ends earlier under clause 6. It may be extended only if both parties agree in writing.
+  placeholders:
+  - effective_date
+  - initial_term_months
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '3.1'
+  heading: Service levels
+  text: The Service Provider shall meet the service levels in Part B of the Schedule in every calendar month.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-36
+- id: '3.2'
+  heading: Service levels
+  text: The Customer shall report problems through {{support_channels}}. Support is available {{support_hours}}. Time is counted from the moment a problem is reported, and stops while the Service Provider
+    is waiting for information it has asked the Customer for in writing.
+  placeholders:
+  - support_channels
+  - support_hours
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '3.3'
+  heading: Service levels
+  text: 'The Service Provider is not responsible for a missed service level to the extent it is caused by: (a) planned maintenance notified to the Customer at least 48 hours in advance; (b) anything the
+    Customer, or the Customer''s own systems, did or failed to do; or (c) an event described in clause 9.2.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '4.1'
+  heading: Fees and payment
+  text: The Customer shall pay the fees in Part C of the Schedule. The fees do not include goods and services tax (GST). Wherever GST is payable on the Services, the Customer shall pay it in addition at
+    the applicable rate, against a valid tax invoice. This includes GST shown on a revised invoice that the law allows the Service Provider to issue after it registers for GST.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-25
+- id: '4.2'
+  heading: Fees and payment
+  text: The Customer may deduct tax at source as the law requires and shall give the Service Provider the certificate for it. An amount deducted and deposited counts as paid.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '4.3'
+  heading: Fees and payment
+  text: The Customer shall pay each invoice within {{payment_days}} days of receiving it.
+  placeholders:
+  - payment_days
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '4.4'
+  heading: Fees and payment
+  text: '`[IF provider_msme]` The Service Provider has told the Customer that it is registered as a micro or small enterprise under the Micro, Small and Medium Enterprises Development Act, 2006 (Udyam Registration
+    Number: ................................). Payment shall be made within the time that Act requires, and late payment carries interest as that Act provides. `[ELSE]` An undisputed amount paid late carries
+    simple interest at {{late_interest_percent}} percent a year from the due date until it is paid. `[END IF]`'
+  placeholders:
+  - late_interest_percent
+  conditions:
+  - provider_msme
+  has_else: true
+  risks_relying_on_it: []
+- id: '4.5'
+  heading: Fees and payment
+  text: If the Customer disagrees with an invoice, it shall say so in writing within 15 days, giving reasons, and pay the part that is not disputed on time.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '4.6'
+  heading: Fees and payment
+  text: If an undisputed amount is still unpaid after its due date, the Service Provider may give the Customer written notice that it will suspend the Services unless the amount is paid within 7 days. If
+    the amount is still unpaid at the end of those 7 days, the Service Provider may suspend the Services until it is paid, and shall resume them within 2 Business Days after payment is received. A suspension
+    under this clause is not a breach by the Service Provider, and the service levels do not apply while it lasts.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '5.1'
+  heading: Confidentiality and data
+  text: Each party shall keep the other's non-public business information secret, use it only for this Agreement, and share it only with those who need it and are bound to keep it secret, or where the law
+    or a court requires. This continues for 3 years after this Agreement ends.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-37
+- id: '5.2'
+  heading: Confidentiality and data
+  text: Where the Service Provider handles personal data for the Customer, it shall use that data only to provide the Services, protect it with reasonable security, tell the Customer within {{breach_notice_hours}}
+    hours of becoming aware of any unauthorised access to or loss of it, and return or delete it when this Agreement ends unless the law requires otherwise. Each party shall follow the Information Technology
+    Act, 2000 and the Digital Personal Data Protection Act, 2023, to the extent they are in force and apply to it.
+  placeholders:
+  - breach_notice_hours
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-33
+  - RL2-37
+- id: '6.1'
+  heading: Ending this Agreement
+  text: Either party may end this Agreement by written notice if the other commits a serious breach and does not fix it within 30 days of written notice.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '6.2'
+  heading: Ending this Agreement
+  text: Either party may end this Agreement without giving a reason by giving the other {{termination_notice_days}} days' written notice.
+  placeholders:
+  - termination_notice_days
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-20
+- id: '6.3'
+  heading: Ending this Agreement
+  text: The Customer may end this Agreement by 30 days' written notice if the Service Provider misses a service level in any 3 months out of 6 consecutive months.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '6.4'
+  heading: Ending this Agreement
+  text: When this Agreement ends, the Customer shall pay for the Services provided up to that date. Each party shall return or delete the other's confidential information. Clauses 5, 7 and 8 continue to
+    apply.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-20
+  - RL2-33
+- id: '7.1'
+  heading: Liability
+  text: Neither party is liable to the other for loss of profit or for any indirect loss.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-16
+  - RL2-32
+- id: '7.2'
+  heading: Liability
+  text: Each party's total liability under this Agreement is limited to the fees paid and payable in the 12 months before the claim.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-03
+  - RL2-16
+  - RL2-31
+  - RL2-32
+  - RL2-38
+- id: '7.3'
+  heading: Liability
+  text: For a breach of clause 5, clause 7.1 does not apply and the limit in clause 7.2 is twice the amount stated there. Neither clause 7.1 nor clause 7.2 applies to the Customer's duty to pay the fees,
+    or to fraud or wilful misconduct.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-03
+  - RL2-04
+  - RL2-16
+  - RL2-31
+- id: '8.1'
+  heading: Governing law and disputes
+  text: This Agreement is governed by the laws of India.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '8.2'
+  heading: Governing law and disputes
+  text: If there is a dispute, either party may give the other written notice of it. Senior people from both parties shall meet within 15 days of the notice to try to settle it.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-30
+- id: '8.3'
+  heading: Governing law and disputes
+  text: If it is not settled within 30 days of the notice, the courts at {{court_city}} shall have exclusive jurisdiction, subject to any mediation that the Commercial Courts Act, 2015 requires before a
+    suit is filed.
+  placeholders:
+  - court_city
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '8.4'
+  heading: Governing law and disputes
+  text: Either party may ask a court for urgent interim relief at any time.
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-21
+- id: '9.1'
+  heading: General
+  text: '**Notices.** Notices must be in writing and sent to the address or email address in the signature block. A notice sent by email is received on the next Business Day, and one sent by post or courier
+    on the third day after it is sent. A "Business Day" is any day other than a Sunday or a public holiday at the place of the receiving party.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-19
+- id: '9.2'
+  heading: General
+  text: '**Events beyond control.** Neither party is liable for delay caused by an event beyond its reasonable control, such as natural disaster, epidemic, war, act of government, or widespread failure
+    of power or telecommunications, if it tells the other promptly and resumes as soon as it can. This does not excuse payment for Services already provided.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '9.3'
+  heading: General
+  text: '**Relationship.** The parties are independent. Nothing here makes either one the partner, agent or employer of the other.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '9.4'
+  heading: General
+  text: '**Transfer.** Neither party may transfer this Agreement without the other''s written consent.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it:
+  - RL2-34
+- id: '9.5'
+  heading: General
+  text: '**Whole agreement and changes.** This Agreement and its Schedule are the whole agreement between the parties on this subject. Any change must be in writing and signed by both.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '9.6'
+  heading: General
+  text: '**If part is invalid.** If any part of this Agreement is found invalid, the rest stays in force.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '9.7'
+  heading: General
+  text: '**Signing.** This Agreement may be signed in counterparts and by electronic signature in accordance with the Information Technology Act, 2000.'
+  placeholders: []
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: '9.8'
+  heading: General
+  text: '**Stamp duty.** Stamp duty on this Agreement shall be paid by {{stamp_duty_bearer}} at or before signing.'
+  placeholders:
+  - stamp_duty_bearer
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: Sch-A
+  heading: 'Schedule Part A: Services'
+  text: '{{services_description_legal}}
+
+
+    Not included: {{exclusions_list}}.
+
+
+    The Services are provided during {{service_hours}}.'
+  placeholders:
+  - exclusions_list
+  - service_hours
+  - services_description_legal
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []
+- id: Sch-B
+  heading: 'Schedule Part B: Service levels'
+  text: '| Service level | Target |
+
+    | --- | --- |
+
+    | `[IF sl_uptime]` Uptime: the share of the service hours in a month in which the Services are working | At least {{uptime_target}} percent |
+
+    | Urgent problem: the Services are not working | Reply within {{p1_response}}; fix within {{p1_resolution}} |
+
+    | Other problem | Reply within {{p2_response}}; fix within {{p2_resolution}} |'
+  placeholders:
+  - p1_resolution
+  - p1_response
+  - p2_resolution
+  - p2_response
+  - uptime_target
+  conditions:
+  - sl_uptime
+  has_else: false
+  risks_relying_on_it: []
+- id: Sch-C
+  heading: 'Schedule Part C: Fees'
+  text: INR {{fee_amount}} per {{fee_unit}}, plus GST where payable, invoiced {{billing_frequency}} {{billing_timing}}.
+  placeholders:
+  - billing_frequency
+  - billing_timing
+  - fee_amount
+  - fee_unit
+  conditions: []
+  has_else: false
+  risks_relying_on_it: []

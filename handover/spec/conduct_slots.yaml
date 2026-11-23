@@ -1,0 +1,173 @@
+slots:
+- id: keeps_working_when_unpaid
+  question: If a payment is late, what do you usually do?
+  options:
+  - value: keep_working
+    label: Keep working and follow up
+    state: confirmed
+  - value: pause_work
+    label: Pause the work
+    state: contradicted
+  - value: depends
+    label: It depends
+    state: unknown
+  confirmed_clause: and, as you told us, you usually keep working while a payment is late
+  contradicted_clause: and you ever keep working while a payment is late
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-01
+  - RL2-11
+  - RL2-23
+- id: how_followups_happen
+  question: How do you usually chase a late payment or a problem?
+  options:
+  - value: calls_whatsapp
+    label: Calls and WhatsApp
+    state: confirmed
+  - value: email
+    label: Email
+    state: contradicted
+  - value: formal_letter
+    label: Formal letter
+    state: contradicted
+  confirmed_clause: and, as you told us, you chase on calls and WhatsApp
+  contradicted_clause: and you ever chase a payment or a problem only on calls or WhatsApp
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-19
+  - RL2-29
+  - RL2-36
+- id: extra_work_agreed_how
+  question: When the client asks for something extra, how is it agreed?
+  options:
+  - value: call_whatsapp
+    label: On a call or WhatsApp
+    state: confirmed
+  - value: just_do_it
+    label: We usually just do it
+    state: confirmed
+  - value: email_with_price
+    label: By email with a price
+    state: contradicted
+  confirmed_clause: and, as you told us, extra work is usually agreed on a call or WhatsApp
+  contradicted_clause: and you ever agree extra work on a call or WhatsApp without a written price
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-13
+- id: hiring_for_contract
+  question: Will you hire or move anyone specifically for this contract?
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    state: confirmed
+  - value: 'no'
+    label: 'No'
+    state: contradicted
+  confirmed_clause: and, as you told us, you are hiring for this contract
+  contradicted_clause: and you ever commit people or costs on the strength of the full term
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-20
+- id: key_people_on_site
+  question: Will your senior people work closely with the client's team?
+  options:
+  - value: 'yes'
+    label: 'Yes'
+    state: confirmed
+  - value: 'no'
+    label: 'No'
+    state: contradicted
+  confirmed_clause: and, as you told us, your senior people will work closely with its team
+  contradicted_clause: and your people ever work closely with its team
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-18
+- id: checked_data_security
+  question: Have you seen how and where the vendor will store your data?
+  options:
+  - value: 'no'
+    label: 'No'
+    state: confirmed
+  - value: 'yes'
+    label: 'Yes'
+    state: contradicted
+  confirmed_clause: and, as you told us, you have not seen how or where it will store the data
+  contradicted_clause: and its security ever falls short of what you were shown
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-04
+  - RL2-05
+- id: checks_contractor_compliance
+  question: Do you check each month that the contractor has paid its workers' wages, PF and ESI?
+  options:
+  - value: 'no'
+    label: 'No'
+    state: confirmed
+  - value: 'yes'
+    label: 'Yes'
+    state: contradicted
+  confirmed_clause: and, as you told us, you do not check its payments to the workers
+  contradicted_clause: and you ever pay its invoice without proof that the workers were paid
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-06
+- id: dependence_on_service
+  question: If this service stopped for a day, what would happen to your business?
+  options:
+  - value: would_stop
+    label: We would stop
+    state: confirmed
+  - value: would_manage
+    label: We would manage
+    state: unknown
+  - value: little_effect
+    label: Little effect
+    state: contradicted
+  confirmed_clause: and, as you told us, your business stops when the service stops
+  contradicted_clause: and your business ever comes to rely on the service
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-16
+- id: who_supervises_workers
+  question: Who gives the contractor's workers their daily instructions?
+  options:
+  - value: our_managers
+    label: Our managers
+    state: confirmed
+  - value: contractor_supervisor
+    label: The contractor's supervisor
+    state: contradicted
+  confirmed_clause: and, as you told us, your managers give them their daily instructions
+  contradicted_clause: and your managers ever direct and supervise them like your own staff
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-17
+- id: keeps_own_copy
+  question: Do you keep your own copy of the data held on this system?
+  options:
+  - value: 'no'
+    label: 'No'
+    state: confirmed
+  - value: 'yes'
+    label: 'Yes'
+    state: contradicted
+  confirmed_clause: and, as you told us, your data is kept only on its system
+  contradicted_clause: and your own copy is ever incomplete or out of date
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-33
+- id: reviews_before_publishing
+  question: Do you check the agency's work and its claims before it goes live?
+  options:
+  - value: 'no'
+    label: 'No'
+    state: confirmed
+  - value: 'yes'
+    label: 'Yes'
+    state: contradicted
+  confirmed_clause: and, as you told us, you do not check the work before it goes live
+  contradicted_clause: and you ever publish work or claims without checking them
+  contradicted_clause_status: drafted 7 Nov 2026, not yet reviewed by the advocate
+  risks:
+  - RL2-38
+  - RL2-39

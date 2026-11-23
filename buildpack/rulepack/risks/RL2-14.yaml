@@ -1,0 +1,29 @@
+id: RL2-14
+pack_version: 1.0.0
+short_name: A group company that never signed
+shown_to: both, where another group company will be involved.
+trigger: group_involved
+variants:
+- role: any
+  group: other_side
+  severity: Serious
+  title: A group company can avoid paying you, or drag you into its dispute
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If the group company that will {{group_role}} stops paying or turns the deal into a dispute
+    and: and you deal with it directly while only the signing company is bound
+    then: then your claim lies only against the company that signed, which may not have the money, and in an arbitration a company that never signed can still be brought in (ASF Buildtech v Shapoorji Pallonji,
+      SC, 2025; Cox and Kings v SAP India, SC, 2023).
+authorities:
+  law: 'Cox and Kings v SAP India (Constitution Bench, 6 Dec 2023). Arbitration and Conciliation Act, 1996, ss. 16(5) and (6), 34 and 37(2)(a): an appeal lies only where the tribunal accepts a jurisdiction
+    plea. If it rejects the plea, the challenge waits for s. 34.'
+  reported_case: in ASF Buildtech v Shapoorji Pallonji (SC, 2 May 2025), the contractor's arbitration pulled in ASF group companies that had not signed the works contract. The tribunal relied on their active
+    involvement, common management and use of the group's insignia. The Supreme Court upheld the joinder.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: membership of a group is not enough on its own. Cox and Kings requires mutual intention, shown by conduct.
+fix: naming every company that pays, performs or benefits as a party, or adding a guarantee from the group company.
+v2_fires_note: group_involved* = yes, or the paragraph carries the tag group_entity.

@@ -1,0 +1,261 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "risk.schema.json",
+ "title": "One risk record in the rule pack",
+ "type": "object",
+ "required": [
+  "id",
+  "pack_version",
+  "short_name",
+  "trigger",
+  "variants",
+  "authorities",
+  "limits",
+  "fix"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "id": {
+   "type": "string",
+   "pattern": "^RL2-\\d{2}$"
+  },
+  "pack_version": {
+   "type": "string",
+   "pattern": "^\\d+\\.\\d+\\.\\d+$"
+  },
+  "short_name": {
+   "type": "string"
+  },
+  "shown_to": {
+   "type": "string"
+  },
+  "trigger": {
+   "type": "string",
+   "description": "CEL expression over derived facts"
+  },
+  "variants": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "role",
+     "group",
+     "severity",
+     "title",
+     "wording"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "role": {
+      "enum": [
+       "provider",
+       "customer",
+       "any"
+      ]
+     },
+     "group": {
+      "enum": [
+       "other_side",
+       "own_duty"
+      ]
+     },
+     "severity": {
+      "enum": [
+       "Critical",
+       "Serious",
+       "Notable"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "tier": {
+      "enum": [
+       "A",
+       "B",
+       "C"
+      ]
+     },
+     "ranking_value": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       }
+      ]
+     },
+     "wording": {
+      "oneOf": [
+       {
+        "type": "object",
+        "required": [
+         "if",
+         "and",
+         "then"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "if": {
+          "type": "string",
+          "pattern": "^If "
+         },
+         "and": {
+          "type": "string",
+          "pattern": "^and "
+         },
+         "then": {
+          "type": "string",
+          "pattern": "^then "
+         }
+        }
+       },
+       {
+        "type": "object",
+        "required": [
+         "duty"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "duty": {
+          "type": "string",
+          "pattern": "^If "
+         }
+        }
+       }
+      ]
+     },
+     "addenda": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "when",
+        "text"
+       ],
+       "properties": {
+        "when": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "conduct_slot": {
+      "type": "string"
+     }
+    },
+    "if": {
+     "properties": {
+      "group": {
+       "const": "other_side"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "tier",
+      "ranking_value"
+     ],
+     "properties": {
+      "wording": {
+       "type": "object",
+       "required": [
+        "if",
+        "and",
+        "then"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "if": {
+         "type": "string",
+         "pattern": "^If "
+        },
+        "and": {
+         "type": "string",
+         "pattern": "^and "
+        },
+        "then": {
+         "type": "string",
+         "pattern": "^then "
+        }
+       }
+      }
+     }
+    },
+    "else": {
+     "not": {
+      "required": [
+       "tier"
+      ]
+     },
+     "properties": {
+      "wording": {
+       "type": "object",
+       "required": [
+        "duty"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "duty": {
+         "type": "string",
+         "pattern": "^If "
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "authorities": {
+   "type": "object",
+   "required": [
+    "law",
+    "status",
+    "verified_on",
+    "verified_by"
+   ],
+   "properties": {
+    "law": {
+     "type": "string"
+    },
+    "reported_case": {
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "settled",
+      "recent",
+      "interim",
+      "prospective",
+      "referred",
+      "new_statute"
+     ]
+    },
+    "status_note": {
+     "type": "string"
+    },
+    "verified_on": {
+     "type": "string",
+     "format": "date"
+    },
+    "verified_by": {
+     "type": "string"
+    }
+   }
+  },
+  "limits": {
+   "type": "string"
+  },
+  "fix": {
+   "type": "string"
+  },
+  "v2_fires_note": {
+   "type": "string"
+  }
+ }
+}

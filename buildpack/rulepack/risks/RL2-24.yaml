@@ -1,0 +1,25 @@
+id: RL2-24
+pack_version: 1.0.0
+short_name: Pay without deducting TDS and the tax becomes yours
+shown_to: the user, on their own duties
+trigger: role == 'customer' && user_entity in ['company', 'llp', 'partnership'] && annual_fee_value >= 100000.0
+variants:
+- role: customer
+  group: own_duty
+  severity: Serious
+  title: Paying without deducting TDS makes the tax yours
+  wording:
+    duty: If you pay {{provider_name}} without deducting TDS, or deposit it late, then you owe that tax yourself, with interest of 1% a month for not deducting or 1.5% a month for depositing late, and 30%
+      of the fee is disallowed as a business expense (Income-tax Act, 2025, ss. 35, 393 and 398).
+authorities:
+  law: Income-tax Act, 2025, s. 393(1), Table Sl. No. 6(i) (contract work) and 6(iii) (professional and technical fees); ss. 35 and 398. In force for payments from 1 Apr 2026.
+  reported_case: the statute imposes this directly. Under s. 398, a person who fails to deduct or deposit is an assessee in default and pays interest under s. 398(3)(a); s. 35 disallows 30% of a payment
+    to a resident on which tax was not deducted or deposited.
+  status: new_statute
+  status_note: Income-tax Act, 2025 section numbers; re-check against the in-force text.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: you are not treated as in default for the tax itself if {{provider_name}} has already included the income in its return and paid the tax, with an accountant's certificate (s. 398(2)), though interest
+  runs until then. Individuals and HUFs outside the audit requirement follow different rules.
+fix: settling before the first invoice whether the payment is for contract work, technical services or professional services, then deducting and depositing on time.
+v2_fires_note: user_role = customer, the user's B2 is a company, LLP or partnership firm, and annual_fee_value is ₹1 lakh or more.

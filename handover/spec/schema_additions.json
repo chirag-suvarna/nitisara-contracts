@@ -1,0 +1,59 @@
+{
+ "intake_answers.schema.json: add to properties": {
+  "scope_state": {
+   "enum": [
+    "specific",
+    "vague"
+   ],
+   "description": "v3, D-11. Set by tools/scope_check.py, never by the model or the user."
+  },
+  "open_terms": {
+   "type": "array",
+   "items": {
+    "enum": [
+     "exclusions",
+     "payment_days",
+     "initial_term_months",
+     "termination_notice_days"
+    ]
+   },
+   "description": "v3, D-10. Paragraph blanks answered 'Not sure'."
+  },
+  "provenance": {
+   "type": "object",
+   "additionalProperties": {
+    "enum": [
+     "stated",
+     "proposed",
+     "open"
+    ]
+   },
+   "description": "v3, D-10. Per slot: stated by the user, proposed by NitiSara and accepted, or open."
+  },
+  "completion_acceptance_criteria": {
+   "enum": [
+    "written_approval",
+    "on_delivery",
+    "go_live",
+    "not_discussed"
+   ],
+   "description": "v3, D-14. Captured fact only. No clause or risk reads it."
+  },
+  "third_party_cost_allocation": {
+   "enum": [
+    "included",
+    "billed_extra",
+    "not_discussed"
+   ],
+   "description": "v3, D-14. Captured fact only. No clause or risk reads it."
+  }
+ },
+ "derived_facts.schema.json: add to properties": {
+  "open_terms": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

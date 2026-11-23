@@ -1,0 +1,24 @@
+id: RL2-27
+pack_version: 1.0.0
+short_name: Your company must report late payments to this supplier
+shown_to: the user, on their own duties
+trigger: role == 'customer' && user_entity == 'company' && provider_msme == 'yes'
+variants:
+- role: customer
+  group: own_duty
+  severity: Notable
+  title: Late payment to an MSME supplier must be reported
+  wording:
+    duty: If you leave any payment to {{provider_name}} unpaid more than 45 days after accepting the work, then your company must report it to the Registrar of Companies in MSME Form I, and failing to file
+      carries penalties for the company and its officers (Companies Act s. 405; MSME Form I Order, 2019).
+authorities:
+  law: Companies Act, 2013, s. 405; Specified Companies (Furnishing of information about payment to micro and small enterprise suppliers) Order, 2019 (22 Jan 2019), as amended on 15 Jul 2024; MSMED Act
+    s. 22 (disclosure in audited accounts).
+  reported_case: the order imposes this directly. Since 15 Jul 2024, the return is required from every company with any payment to a micro or small supplier outstanding beyond 45 days.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: applies only to companies, and only where a payment to a micro or small supplier has gone beyond 45 days.
+fix: paying micro and small suppliers within 45 days of acceptance.
+v2_fires_note: user_role = customer, the user's B2 is a company, and provider_msme = true.

@@ -1,0 +1,30 @@
+id: RL2-06
+pack_version: 1.0.0
+short_name: If the contractor does not pay its workers' wages or dues, you must
+shown_to: customer with the provider's workers on its premises.
+trigger: role == 'customer' && onsite && category in ['facility', 'staffing', 'bpo', 'logistics']
+variants:
+- role: customer
+  group: other_side
+  severity: Critical
+  title: If {{provider_name}} skips its workers' dues, you pay them
+  tier: A
+  ranking_value: annual_fee_value
+  wording:
+    if: If {{provider_name}} does not pay the wages, provident fund or ESI of the workers it places with you
+    and: and you keep paying its invoices without asking for proof that they were paid
+    then: then you must pay those dues yourself and try to recover them from {{provider_name}} afterwards (OSH Code s. 55(3); Code on Social Security ss. 17 and 31; BSNL, Cal HC, 2019).
+  conduct_slot: checks_contractor_compliance
+authorities:
+  law: 'OSH Code, 2020, ss. 53, 54 and 55(3). Code on Social Security, 2020, s. 17 (provident fund contributions for workers employed through a contractor, recoverable from the contractor), s. 31 (ESI:
+    the employer pays both shares for workers employed directly or through a contractor, and recovers under s. 31(6)) and s. 85 (compensation, with a right to be indemnified by the contractor). The contract-labour
+    Part of the OSH Code applies from 50 contract workers (s. 45).'
+  reported_case: BSNL's contractors stopped paying contract workers from December 2018. The Calcutta High Court (25 Nov 2019) held that BSNL as principal employer "automatically becomes liable" and ordered
+    it to pay the wages within five weeks. That case was decided under s. 21(4) of the 1970 Contract Labour Act, and OSH Code s. 55(3) carries the same rule forward.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: you can recover what you pay from the contractor, but only if it can pay or still has money due from you. Compensation under s. 85 arises where the work is part of your ordinary trade or business.
+fix: monthly proof of wage and contribution payments, a right of set-off, an indemnity, and a representation that the contractor holds its licence.
+v2_fires_note: user_role = customer, C3 is on-site or both, and G4 is facility management, housekeeping or security; staffing; BPO; or logistics.

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NitiSara SLA: test simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --panel:#fffdf9; --ink:#1f2430; --muted:#6b6f7b; --line:#e3ded3;
+  --accent:#1f4e79; --accent-soft:#e7eef6; --crit:#a32020; --crit-soft:#f8e6e4;
+  --ser:#9a5b00; --ser-soft:#fbf0dc; --not:#3d5a40; --not-soft:#e6efe5; --bot:#f0ede6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16181d; --panel:#1e2128; --ink:#e8e6e1; --muted:#9a9ca3; --line:#2f333c;
+    --accent:#8db4dd; --accent-soft:#233244; --crit:#ef8a80; --crit-soft:#3a2224;
+    --ser:#e3b366; --ser-soft:#372c1b; --not:#9cc59f; --not-soft:#223024; --bot:#262a32; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{padding:20px 24px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between}
+header h1{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0}
+header .sub{color:var(--muted);font-size:13px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.presets span{font-size:12px;color:var(--muted)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media (prefers-color-scheme: dark){button.primary{color:#10151c}}
+button.ghost{background:transparent}
+main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:0;min-height:calc(100vh - 70px)}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+#left{border-right:1px solid var(--line);display:flex;flex-direction:column;height:calc(100vh - 70px);position:sticky;top:0}
+@media (max-width:900px){#left{height:auto;position:static;border-right:0;border-bottom:1px solid var(--line)}}
+.counter{padding:10px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.counter b{color:var(--ink)}
+#chat{flex:1;overflow-y:auto;padding:16px}
+.msg{max-width:88%;margin:0 0 10px;padding:9px 12px;border-radius:12px;white-space:pre-wrap}
+.bot{background:var(--bot);border-top-left-radius:4px}
+.user{background:var(--accent-soft);margin-left:auto;border-top-right-radius:4px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.02em;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-bottom:4px}
+.tag.probe{border-color:var(--ser);color:var(--ser)}
+.tag.upfront{border-color:var(--accent);color:var(--accent)}
+#input{border-top:1px solid var(--line);padding:12px 16px;background:var(--panel)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border-radius:999px;padding:6px 12px;font-size:14px}
+.row{display:flex;gap:8px}
+.row input,.row textarea{flex:1;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+#right{padding:20px 28px 60px;max-width:980px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:8px 10px;color:var(--muted)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.empty{color:var(--muted);padding:40px 0}
+.doc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:28px 34px;font:15.5px/1.6 "Source Serif 4",Georgia,serif}
+.doc h2{font-size:21px;margin:0 0 10px}
+.doc h3{font-size:16px;margin:20px 0 6px}
+.doc p{margin:6px 0}
+.doc .disc{border-left:3px solid var(--accent);padding:8px 12px;background:var(--accent-soft);font:13.5px/1.5 Inter,sans-serif;margin-bottom:18px}
+.doc table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14.5px}
+.doc td,.doc th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.filled{background:rgba(31,78,121,.12);border-radius:3px;padding:0 2px}
+@media (prefers-color-scheme: dark){.filled{background:rgba(141,180,221,.18)}}
+.blank{color:var(--muted)}
+.risk{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:12px}
+.risk h4{margin:4px 0 6px;font:600 16px/1.35 "Source Serif 4",Georgia,serif}
+.sev{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px}
+.sev.Critical{background:var(--crit-soft);color:var(--crit)}
+.sev.Serious{background:var(--ser-soft);color:var(--ser)}
+.sev.Notable{background:var(--not-soft);color:var(--not)}
+.rid{font-size:12px;color:var(--muted)}
+.risk .cs{margin:6px 0}
+.risk .meta{font-size:13px;color:var(--muted);margin-top:6px}
+.risk .meta b{color:var(--ink);font-weight:500}
+.locked{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px}
+.locked .lk{font-size:12px;color:var(--muted);white-space:nowrap}
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:var(--panel)}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 8px}
+@media (max-width:700px){.ladder{grid-template-columns:1fr}}
+.tier{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.tier .price{font:600 20px/1.2 "Source Serif 4",Georgia,serif}
+.tier p{margin:6px 0;font-size:13.5px;color:var(--muted)}
+.fine{font-size:12.5px;color:var(--muted);margin:6px 0 14px}
+.toggle{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px}
+.trace td,.trace th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;font-size:13px}
+.trace{border-collapse:collapse;width:100%}
+.fired{color:var(--not);font-weight:600}
+.notfired{color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:0 0 14px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>NitiSara SLA: test simulation</h1>
+    <div class="sub">Intake, deal chat, free draft and risk list, run on the current clause text and the 38 live risk rules.</div>
+  </div>
+  <div class="presets">
+    <span>Try a sample deal:</span>
+    <button data-preset="agency">Agency, proprietor (provider)</button>
+    <button data-preset="saas">SaaS buyer, company (customer)</button>
+    <button data-preset="facility">Facility firm (provider)</button>
+    <button class="ghost" id="restart">Start over</button>
+  </div>
+</header>
+<main>
+  <section id="left">
+    <div class="counter">
+      <span>Before the chat: <b id="cUp">0</b>/4</span>
+      <span>Deal questions: <b id="cDeal">0</b></span>
+      <span>One-tap probes: <b id="cProbe">0</b></span>
+    </div>
+    <div id="chat"></div>
+    <div id="input"></div>
+  </section>
+  <section id="right">
+    <div class="tabs">
+      <button data-tab="risks" class="on">Risk screen</button>
+      <button data-tab="draft">Free draft</button>
+      <button data-tab="trace">Behind the scenes</button>
+    </div>
+    <div id="view"><div class="empty">Answer the questions on the left, or pick a sample deal above. The free draft and the risk screen appear here when the chat is done.</div></div>
+  </section>
+</main>
+<script>
+/*ENTRIES*/
+const CATS = [
+  ["it_support","IT support and maintenance"],["saas","SaaS, cloud or hosting"],["software","Software development"],
+  ["bpo","BPO or customer support"],["facility","Facility management, housekeeping or security"],["logistics","Logistics or delivery"],
+  ["agency","Marketing or creative agency"],["consulting","Consulting or professional"],["staffing","Staffing"]
+];
+const CATNAME = Object.fromEntries(CATS);
+const CRITICAL_CATS = new Set(["saas","it_support","logistics","bpo"]);
+const LABOUR_CATS = new Set(["facility","staffing","bpo","logistics"]);
+const CREATIVE_TECH = new Set(["software","agency","consulting"]);
+const IT_CATS = new Set(["saas","it_support","software"]);
+const COMPANY = new Set(["pvt","llp"]);
+const MH = ["mumbai","navi mumbai","pune","thane","nagpur","nashik","aurangabad","kolhapur","solapur"];
+
+let p, stepIndex, counts, log;
+
+function reset(){
+  p = {}; stepIndex = 0; counts = {up:0,deal:0,probe:0}; log = [];
+  document.getElementById("chat").innerHTML = "";
+  updateCounts();
+  showEmpty();
+  next();
+}
+
+function entityFromName(n){
+  const s = (n||"").toLowerCase();
+  if (/\bllp\b/.test(s)) return "llp";
+  if (/(private limited|pvt\.? ?ltd|\bltd\b|\blimited\b|\bopc\b)/.test(s)) return "pvt";
+  return null;
+}
+
+// ---------- Steps ----------
+const STEPS = [
+  {k:"role", kind:"up", q:"Are you providing the service or receiving it?", chips:[["P","Providing it"],["C","Receiving it"]]},
+  {k:"userName", kind:"up", q:"Your business's name, exactly as on its PAN or GST certificate.", text:"e.g. Pixel Lane Studio"},
+  {k:"otherName", kind:"up", q:"The other side's name, as on its PAN or GST certificate if you know it.", text:"e.g. Harbour Foods Private Limited"},
+  {k:"email", kind:"up", q:"Email to send the draft to.", text:"you@business.in"},
+  {k:"_chatstart", kind:"info", q:"Thanks. Now tell me about the deal, in your own words. I will only ask what the draft needs."},
+  {k:"category", kind:"deal", q:"What kind of service is this?", chips:CATS},
+  {k:"serviceDesc", kind:"deal", q:"What will the provider do? List each service, how often, and what gets delivered.", area:true},
+  {k:"exclusions", kind:"deal", q:"What is clearly not included?", text:"e.g. hardware, travel, third-party licence fees"},
+  {k:"startDate", kind:"deal", q:"When does the service start?", date:true},
+  {k:"term", kind:"deal", q:"For how long?", chips:[[6,"6 months"],[12,"12 months"],[24,"24 months"],[36,"36 months"]]},
+  {k:"feeAmount", kind:"deal", q:"What is the fee, before GST, in rupees?", num:true},
+  {k:"feeUnit", kind:"deal", q:"Per what?", chips:[["month","Per month"],["milestone","Per milestone"],["year","Per year"]]},
+  {k:"billing", kind:"deal", q:"How is it billed?", chips:[["monthly|after the period","Monthly, after the period"],["monthly|in advance","Monthly, in advance"],["quarterly|after the period","Quarterly, after the period"],["quarterly|in advance","Quarterly, in advance"]]},
+  {k:"paymentDays", kind:"deal", q:"How many days does the customer have to pay each invoice?", chips:[[7,"7"],[15,"15"],[30,"30"],[45,"45"],[60,"60"]]},
+  {k:"uptime", kind:"deal", q:"Is an uptime percentage promised?", chips:[["none","No uptime promise"],["99","99.0%"],["99.5","99.5%"],["99.9","99.9%"]], ask:x=>["saas","it_support","software"].includes(x.category)},
+  {k:"channels", kind:"deal", q:"How will problems be reported?", chips:[["email and phone","Email and phone"],["email and a ticket portal","Email and ticket portal"],["WhatsApp","WhatsApp only"]]},
+  {k:"notice", kind:"deal", q:"How much notice to end the agreement without a reason?", chips:[[15,"15 days"],[30,"30 days"],[60,"60 days"],[90,"90 days"]]},
+  {k:"onsite", kind:"deal", q:"Will the provider's people work at the customer's premises?", chips:[[true,"Yes"],[false,"No, remotely"]], ask:x=>LABOUR_CATS.has(x.category)},
+  {k:"personalData", kind:"deal", q:"Will the provider see personal data of the customer's own customers, staff or users?", chips:[["no","No"],["contact","Only business contact details"],["yes","Yes"]], ask:x=>["it_support","saas","software","bpo","staffing","consulting","agency"].includes(x.category)},
+  {k:"userCity", kind:"deal", q:"Which city is your business in?", text:"e.g. Navi Mumbai"},
+  {k:"courtCity", kind:"deal", q:"Disputes go to the courts of one city. Which?", chipsFn:x=>[[x.userCity,`${x.userCity} (yours)`],["__other","The other side's city"]]},
+  {k:"courtOther", kind:"deal", q:"Which city is the other side in?", text:"e.g. Bengaluru", ask:x=>x.courtCity==="__other"},
+  // probes
+  {k:"entity", kind:"probe", q:"Is your business a partnership firm, or one you own yourself?", chips:[["partnership","Partnership firm"],["prop","I own it myself"],["pvt","Company or LLP"],["trust","Trust or society"]], ask:x=>!entityFromName(x.userName)},
+  {k:"firmRegistered", kind:"probe", q:"Is the firm registered with the Registrar of Firms?", chips:[["yes","Registered"],["no","Not registered"],["notsure","Not sure"]], ask:x=>x.entity==="partnership"},
+  {k:"msme", kind:"probe", qFn:x=>x.role==="P"?"Are you registered on Udyam as a micro or small enterprise?":`Has ${x.otherName} told you it is registered on Udyam as a micro or small enterprise?`, chips:[["yes","Yes"],["no","No"],["notsure","Not sure"]]},
+  {k:"theirPaper", kind:"probe", q:"Has the other side sent its own terms, a purchase order or a master agreement?", chips:[["no","No"],["arb","Yes, with arbitration"],["noarb","Yes, no arbitration"],["notsure","Not sure"]]},
+  {k:"custType", kind:"probe", q:"Is the customer any of these?", chips:[["none","None of these"],["bank","Bank or NBFC"],["insurer","Insurer"],["govt","Government or PSU"],["abroad","Outside India"],["consumer","An individual consumer"]]},
+  {k:"sensitive", kind:"probe", q:"Does the data include any of these?", chips:[["none","None"],["bank or card details","Bank or card details"],["health records","Health records"],["children's data","Children's data"],["abroad","Data may leave India"]], ask:x=>x.personalData==="yes"},
+  {k:"security", kind:"probe", q:"Has the customer asked for a deposit or bank guarantee?", chips:[[false,"No"],[true,"Yes"]], ask:x=>x.role==="P"},
+  {k:"group", kind:"probe", q:"Will any other company in either group pay for, receive or direct the work?", chips:[["no","No"],["pay for the work","Yes, it will pay"],["receive or direct the work","Yes, it will receive or direct it"]], ask:x=>entityFromName(x.userName)||entityFromName(x.otherName)||COMPANY.has(x.entity)},
+  {k:"guards", kind:"probe", q:"Will the service include security guards?", chips:[[true,"Yes"],[false,"No"]], ask:x=>x.category==="facility"},
+  {k:"subs", kind:"probe", q:"Will you use freelancers or sub-contractors for any main part of the work?", chips:[[true,"Yes"],[false,"No"]], ask:x=>x.role==="P"&&CREATIVE_TECH.has(x.category)},
+  {k:"core", kind:"probe", q:"Is this work core to your own business?", chips:[[true,"Yes"],[false,"No"]], ask:x=>x.role==="C"&&["staffing","bpo"].includes(x.category)},
+  {k:"gstReg", kind:"probe", q:"Are you registered for GST?", chips:[[true,"Registered"],[false,"Not registered"]], ask:x=>x.role==="P"&&annual(x)>=1500000},
+];
+
+function annual(x){
+  const a = Number(x.feeAmount||0);
+  if (x.feeUnit==="year") return a;
+  if (x.feeUnit==="milestone") return a*4;
+  return a*12;
+}
+
+function updateCounts(){
+  document.getElementById("cUp").textContent = counts.up;
+  document.getElementById("cDeal").textContent = counts.deal;
+  document.getElementById("cProbe").textContent = counts.probe;
+}
+
+function bubble(text, who, kind){
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  if (who==="bot" && kind && kind!=="info"){
+    const t = document.createElement("div");
+    t.className = "tag " + (kind==="probe"?"probe":kind==="up"?"upfront":"");
+    t.textContent = kind==="probe" ? "one-tap probe" : kind==="up" ? "before the chat" : "deal";
+    d.appendChild(t); d.appendChild(document.createElement("br"));
+  }
+  d.appendChild(document.createTextNode(text));
+  const c = document.getElementById("chat");
+  c.appendChild(d); c.scrollTop = c.scrollHeight;
+}
+
+function next(){
+  while (stepIndex < STEPS.length){
+    const s = STEPS[stepIndex];
+    if (s.ask && !s.ask(p)) { stepIndex++; continue; }
+    if (s.kind==="info"){ bubble(s.q,"bot","info"); stepIndex++; continue; }
+    askStep(s); return;
+  }
+  finish();
+}
+
+function askStep(s){
+  const q = s.qFn ? s.qFn(p) : s.q;
+  bubble(q,"bot",s.kind);
+  const box = document.getElementById("input");
+  box.innerHTML = "";
+  const chips = s.chipsFn ? s.chipsFn(p) : s.chips;
+  if (chips){
+    const w = document.createElement("div"); w.className="chips";
+    chips.forEach(([v,l])=>{
+      const b=document.createElement("button"); b.textContent=l;
+      b.onclick=()=>answer(s,v,l); w.appendChild(b);
+    });
+    box.appendChild(w);
+  } else {
+    const r=document.createElement("form"); r.className="row";
+    const inp = document.createElement(s.area?"textarea":"input");
+    if (s.num){ inp.type="number"; inp.min="1"; inp.placeholder="e.g. 75000"; }
+    else if (s.date){ inp.type="date"; inp.value=new Date().toISOString().slice(0,10); }
+    else if (!s.area){ inp.type="text"; inp.placeholder=s.text||""; }
+    else { inp.placeholder="e.g. Monthly social media management: 12 posts, 4 reels, ad campaign setup and a monthly report."; }
+    const go=document.createElement("button"); go.className="primary"; go.textContent="Send"; go.type="submit";
+    r.appendChild(inp); r.appendChild(go);
+    r.onsubmit=(e)=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; answer(s, s.num?Number(v):v, s.num?Number(v).toLocaleString("en-IN"):v);};
+    box.appendChild(r);
+    if (s.k==="userName"||s.k==="otherName"){ const h=document.createElement("div"); h.className="hint"; h.textContent="No address, PAN, GSTIN, CIN or signatory needed. Those are dotted lines filled in at signing."; box.appendChild(h); }
+    setTimeout(()=>inp.focus(),0);
+  }
+}
+
+function answer(s, v, label){
+  bubble(label,"user");
+  p[s.k]=v; counts[s.kind]++; updateCounts();
+  log.push({kind:s.kind,k:s.k,v});
+  if (s.k==="courtCity" && v!=="__other") p.courtCityFinal=v;
+  if (s.k==="courtOther") p.courtCityFinal=v;
+  stepIndex++;
+  if (s.k==="custType" && v!=="none"){
+    bubble("That kind of customer needs terms this free draft does not have. In the live product this routes to a lawyer review. The simulation carries on so you can see the rest.","bot","info");
+  }
+  next();
+}
+
+// ---------- Derived profile ----------
+function derive(x){
+  const d = {};
+  d.role = x.role;
+  d.userEntity = entityFromName(x.userName) || x.entity || "prop";
+  if (d.userEntity==="trust") d.userEntity="trust";
+  d.otherCompany = !!entityFromName(x.otherName);
+  d.providerName = x.role==="P" ? x.userName : x.otherName;
+  d.customerName = x.role==="C" ? x.userName : x.otherName;
+  d.providerEntity = x.role==="P" ? d.userEntity : (entityFromName(x.otherName)||"unknown");
+  d.customerEntity = x.role==="C" ? d.userEntity : (entityFromName(x.otherName)||"unknown");
+  d.customerCompany = x.role==="P" ? d.otherCompany : COMPANY.has(d.userEntity);
+  d.category = x.category;
+  d.annual = annual(x);
+  d.monthly = d.annual/12;
+  const [freq,timing] = (x.billing||"monthly|after the period").split("|");
+  d.billingFreq=freq; d.billingTiming=timing;
+  const A = timing==="after the period" ? (freq==="quarterly"?3:1) : 0;
+  d.creditExposure = d.monthly*(A+(Number(x.paymentDays)+7)/30);
+  d.cap = d.monthly*12; d.superCap = d.cap*2;
+  d.noticeCost = d.monthly*Number(x.notice)/30;
+  d.term = Number(x.term); d.notice=Number(x.notice); d.paymentDays=Number(x.paymentDays);
+  d.scopeShort = (x.serviceDesc||"").length < 300;
+  d.milestones = x.feeUnit==="milestone";
+  d.slUptime = x.uptime && x.uptime!=="none";
+  d.chatOnly = x.channels==="WhatsApp";
+  d.onsite = !!x.onsite;
+  d.pd = x.personalData||"no";
+  d.sensitive = x.sensitive && x.sensitive!=="none" && x.sensitive!=="abroad";
+  d.abroad = x.sensitive==="abroad";
+  d.msme = x.msme;
+  d.theirArb = x.theirPaper==="arb";
+  d.security = !!x.security;
+  d.group = x.group && x.group!=="no";
+  d.guards = !!x.guards; d.subs=!!x.subs; d.core=!!x.core;
+  d.providerGst = x.role==="P" ? (x.gstReg!==undefined ? x.gstReg : true) : true;
+  d.userCity = x.userCity; d.courtCity = x.courtCityFinal || x.userCity;
+  d.courtHome = (d.courtCity||"").toLowerCase().trim()===(d.userCity||"").toLowerCase().trim();
+  d.userState = MH.includes((x.userCity||"").toLowerCase().trim()) ? "Maharashtra" : "other";
+  d.breachHours = IT_CATS.has(x.category) ? 4 : 24;
+  return d;
+}
+
+// ---------- Rules (same logic as trigger_test.py) ----------
+const RULES = {
+ "RL2-01": d=>d.userEntity==="partnership" && p.firmRegistered!=="yes",
+ "RL2-02": d=>d.role==="C" && CREATIVE_TECH.has(d.category),
+ "RL2-03": d=>d.role==="P" && (d.userEntity==="prop"||d.userEntity==="partnership"),
+ "RL2-04": d=>d.role==="C" && d.pd==="yes",
+ "RL2-05": d=>d.pd==="yes" && (d.sensitive||d.abroad),
+ "RL2-06": d=>d.role==="C" && d.onsite && LABOUR_CATS.has(d.category),
+ "RL2-07": d=>d.category==="facility" && d.guards,
+ "RL2-09": d=>d.role==="P" && d.security,
+ "RL2-11": d=>d.role==="P" && (d.msme==="no"||d.msme==="notsure"),
+ "RL2-12": d=>d.role==="C" && d.msme==="yes",
+ "RL2-13": d=>d.role==="P" && (d.scopeShort||d.milestones),
+ "RL2-14": d=>d.group,
+ "RL2-15": d=>d.role==="P" && d.subs && CREATIVE_TECH.has(d.category),
+ "RL2-16": d=>d.role==="C" && (CRITICAL_CATS.has(d.category)||d.annual>=600000),
+ "RL2-17": d=>d.role==="C" && ["staffing","bpo"].includes(d.category) && d.core,
+ "RL2-18": d=>d.role==="P" && ["software","it_support","bpo","staffing","consulting"].includes(d.category) && (d.onsite||d.term>=6),
+ "RL2-19": d=>d.chatOnly,
+ "RL2-20": d=>d.role==="P" && d.notice<=30 && d.term>=12,
+ "RL2-21": d=>!d.courtHome,
+ "RL2-22": d=>d.theirArb,
+ "RL2-23": d=>d.role==="P" && d.customerCompany && d.billingTiming==="after the period" && d.creditExposure>=200000,
+ "RL2-24": d=>d.role==="C" && ["pvt","llp","partnership"].includes(d.userEntity) && d.annual>=100000,
+ "RL2-25": d=>d.role==="P" && !d.providerGst && d.annual>=1500000,
+ "RL2-26": d=>d.role==="C" && COMPANY.has(d.userEntity),
+ "RL2-27": d=>d.role==="C" && d.userEntity==="pvt" && d.msme==="yes",
+ "RL2-28": d=>COMPANY.has(d.userEntity) && (IT_CATS.has(d.category)||d.pd==="yes"),
+ "RL2-29": d=>d.role==="P",
+ "RL2-30": d=>d.annual>=300000,
+ "RL2-31": d=>d.role==="P" && COMPANY.has(d.userEntity),
+ "RL2-32": d=>d.role==="C" && (["software","agency","consulting","saas"].includes(d.category)||d.onsite),
+ "RL2-33": d=>d.role==="C" && ["saas","it_support","bpo","software"].includes(d.category),
+ "RL2-34": d=>d.role==="C" && ["software","agency","consulting","it_support","bpo","saas"].includes(d.category),
+ "RL2-35": d=>d.role==="P" && (LABOUR_CATS.has(d.category)||d.term>=24),
+ "RL2-36": d=>d.role==="C" && (d.slUptime||CRITICAL_CATS.has(d.category)),
+ "RL2-37": d=>["software","saas","consulting"].includes(d.category),
+ "RL2-38": d=>["agency","software"].includes(d.category),
+ "RL2-39": d=>d.category==="agency",
+ "RL2-40": d=>d.role==="C" && d.category==="logistics",
+};
+const RANK = {Critical:0,Serious:1,Notable:2};
+
+function inr(n){ return Math.round(n).toLocaleString("en-IN"); }
+
+function vars(d){
+  const ent = {prop:"sole proprietor",partnership:"partnership firm",pvt:"company",llp:"limited liability partnership",trust:"trust or society"};
+  return {
+    provider_name:d.providerName, customer_name:d.customerName, other_party_name:p.otherName, user_party_name:p.userName,
+    court_city:d.courtCity, user_city:d.userCity, cap_amount:inr(d.cap), super_cap_amount:inr(d.superCap),
+    credit_exposure:inr(d.creditExposure), notice_cost:inr(d.noticeCost), annual_fee_value:inr(d.annual), msme_rate:"17.25",
+    fee_amount:inr(p.feeAmount||0), initial_term_months:d.term, termination_notice_days:d.notice, breach_notice_hours:d.breachHours,
+    user_entity_type:ent[d.userEntity]||"business", data_principal_categories:"customers, staff or users",
+    sensitive_data_categories: d.sensitive ? p.sensitive : "personal data", group_role: p.group||"be involved",
+    subcontractor_names:"freelancers or sub-contractors",
+  };
+}
+
+function fillText(s, V, d, e){
+  // inline optional phrases
+  s = s.replace(/\[or that data may be processed outside India\]/g, d.abroad?"or that data may be processed outside India":"");
+  s = s.replace(/\[or you are paid by milestones\]/g, d.milestones?"or you are paid by milestones":"");
+  // conditional sentences: [If X] ... until next [If or end
+  const parts = s.split(/(\[If [^\]]+\])/);
+  let out = "", keep = true;
+  const cond = {"[If H1 = yes]": d.pd==="yes", "[If provider]": d.role==="P", "[If customer]": d.role==="C", "[If software]": d.category==="software"};
+  parts.forEach(seg=>{
+    if (/^\[If /.test(seg)){ keep = cond[seg]!==undefined ? cond[seg] : true; return; }
+    if (keep) out += seg;
+  });
+  out = out.replace(/\s+/g," ").replace(/ \./g,".").trim();
+  return out.replace(/\{\{([a-z_]+)\}\}/g,(m,k)=> V[k]!==undefined && V[k]!=="" ? `\u0000${V[k]}\u0001` : m);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function hl(s){ return esc(s).replace(/\u0000/g,'<span class="filled">').replace(/\u0001/g,"</span>"); }
+
+function evaluate(){
+  const d = derive(p); const V = vars(d);
+  const fired = [];
+  ENTRIES.forEach(e=>{
+    const fn = RULES[e.id]; if (!fn) return;
+    let ok=false; try{ ok = !!fn(d); }catch(err){ ok=false; }
+    if (!ok) return;
+    let sev = e.severity, cs = e.cs;
+    if (e.id==="RL2-07"){ cs = d.role==="C" ? e.csC : e.csP; sev = d.role==="C" ? "Critical" : "Serious"; }
+    fired.push({...e, severity:sev, text: fillText(cs||"",V,d,e), limitsF: fillText(e.limits||"",V,d,e), fixF: fillText(e.fix||"",V,d,e)});
+  });
+  fired.sort((a,b)=> RANK[a.severity]-RANK[b.severity] || a.id.localeCompare(b.id));
+  return {d,V,fired};
+}
+
+// ---------- Views ----------
+let unlocked=false, currentTab="risks", result=null;
+
+function finish(){
+  document.getElementById("input").innerHTML = '<div class="hint">Chat complete. The draft and risk screen are on the right. Pick a sample deal or Start over to run another.</div>';
+  bubble(`Done. That took ${counts.up} answers before the chat, ${counts.deal} deal questions and ${counts.probe} one-tap probes. Your free draft and risk list are ready.`,"bot","info");
+  result = evaluate(); unlocked=false; render();
+}
+
+function showEmpty(){ result=null; document.getElementById("view").innerHTML='<div class="empty">Answer the questions on the left, or pick a sample deal above. The free draft and the risk screen appear here when the chat is done.</div>'; }
+
+function render(){
+  const v=document.getElementById("view");
+  if (!result){ showEmpty(); return; }
+  if (currentTab==="risks") v.innerHTML = riskView();
+  if (currentTab==="draft") v.innerHTML = draftView();
+  if (currentTab==="trace") v.innerHTML = traceView();
+  const u=document.getElementById("unlockBtn"); if(u) u.onclick=()=>{unlocked=true;render();};
+  const l=document.getElementById("lockBtn"); if(l) l.onclick=()=>{unlocked=false;render();};
+}
+
+function riskCard(r, full){
+  if (!full) return `<div class="risk locked"><div><span class="sev ${r.severity}">${r.severity}</span><span class="rid">${r.id}</span><div style="margin-top:4px">${esc(r.title)}</div></div><div class="lk">Locked</div></div>`;
+  return `<div class="risk"><span class="sev ${r.severity}">${r.severity}</span><span class="rid">${r.id}</span>
+  <h4>${esc(r.title)}</h4><div class="cs">${hl(r.text)}</div>
+  <div class="meta"><b>Law:</b> ${esc(r.law||"")}</div>
+  ${unlocked?`<div class="meta"><b>Limits:</b> ${hl(r.limitsF||"")}</div><div class="meta"><b>What closes it:</b> ${hl(r.fixF||"")}</div>`:""}</div>`;
+}
+
+function riskView(){
+  const f=result.fired, c={Critical:0,Serious:0,Notable:0}; f.forEach(r=>c[r.severity]++);
+  let h = `<div class="summary"><span class="pill"><b>${f.length}</b> risks found in this deal</span><span class="pill">${c.Critical} Critical</span><span class="pill">${c.Serious} Serious</span><span class="pill">${c.Notable} Notable</span></div>`;
+  h += `<div class="toggle">${unlocked?'<span class="note" style="margin:0">Showing the paid view (₹200 list).</span><button id="lockBtn">Back to the free view</button>':'<span class="note" style="margin:0">Free view: the three highest-severity risks in full, the rest by title.</span>'}</div>`;
+  f.forEach((r,i)=>{ h += riskCard(r, unlocked || i<3); });
+  if (!unlocked && f.length>3){
+    h += `<h3 style="font:600 17px/1.3 'Source Serif 4',serif;margin:22px 0 4px">See all ${f.length} risks</h3>
+    <div class="ladder">
+      <div class="tier"><div class="price">₹200</div><b>Full risk list</b><p>All ${f.length} risks, with the law, the limits and what closes each one.</p></div>
+      <div class="tier"><div class="price">₹999</div><b>Consultation</b><p>An advocate reviews your position on these risks. Includes the full list.</p></div>
+      <div class="tier"><div class="price">₹5,000</div><b>Reviewed contract</b><p>A lawyer-reviewed agreement with two revisions.</p></div>
+    </div>
+    <div class="fine">What you pay counts towards the next tier for 30 days, and the balance due is shown at each step. No refunds or transfers.</div>
+    <div class="toggle"><button class="primary" id="unlockBtn">Unlock the list (demo, no payment)</button><button>Not now</button></div>`;
+  }
+  return h;
+}
+
+function F(v){ return `<span class="filled">${esc(v)}</span>`; }
+const DOTS = '<span class="blank">................................</span>';
+function entityDesc(t){
+  return ({pvt:"a company",llp:"a limited liability partnership",partnership:"a partnership firm, acting through the partner who signs below",prop:"a sole proprietorship carried on by the person who signs below as its proprietor",trust:"a trust or society, acting through the person who signs below"})[t];
+}
+function draftView(){
+  const d=result.d; const msme = d.msme==="yes";
+  const pDesc = entityDesc(d.providerEntity), cDesc = entityDesc(d.customerEntity);
+  const it = IT_CATS.has(d.category);
+  const p1 = it ? ["1 hour","8 hours"] : ["4 hours","24 hours"];
+  const p2 = it ? ["4 hours","2 Business Days"] : ["1 Business Day","5 Business Days"];
+  const hours = d.category==="saas" ? "24 hours a day, 7 days a week" : "Monday to Saturday, 10:00 to 18:00, except public holidays";
+  const start = p.startDate ? new Date(p.startDate).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}) : "";
+  const unit = {month:"month",milestone:"milestone",year:"year"}[p.feeUnit]||"month";
+  const providerEmail = d.role==="P" ? F(p.email) : DOTS, customerEmail = d.role==="C" ? F(p.email) : DOTS;
+  return `<p class="note">The client's copy. Filled values are highlighted; dotted lines are completed at signing. In the live product the service description is rewritten into numbered clauses.</p>
+<div class="doc">
+<div class="disc"><b>Free draft prepared with NitiSara Legal AI.</b> This document was generated from the information you entered. It is a starting point, not legal advice, and it has not been reviewed by a lawyer. Check every name, number and date, and take advice before you sign.</div>
+<h2>Service Level Agreement</h2>
+<p>This Agreement is made at ${DOTS} on ${DOTS} between:</p>
+<p>(1) <b>${F(d.providerName)}</b>${pDesc?", "+F(pDesc):""}, whose address for notices is given in the signature block (the "<b>Service Provider</b>"); and</p>
+<p>(2) <b>${F(d.customerName)}</b>${cDesc?", "+F(cDesc):""}, whose address for notices is given in the signature block (the "<b>Customer</b>").</p>
+<h3>1. Services</h3>
+<p>1.1 The Service Provider shall provide the services described in Part A of the Schedule (the "<b>Services</b>") to the Customer, with reasonable skill and care and in line with all laws that apply to it.</p>
+<p>1.2 Anything not described in the Schedule is not included, unless both parties agree to it in writing, including the fee for it.</p>
+<h3>2. Term</h3>
+<p>This Agreement starts on ${F(start)} and continues for ${F(d.term)} months, unless it ends earlier under clause 6. It may be extended only if both parties agree in writing.</p>
+<h3>3. Service levels</h3>
+<p>3.1 The Service Provider shall meet the service levels in Part B of the Schedule in every calendar month.</p>
+<p>3.2 The Customer shall report problems through ${F(p.channels)}. Support is available ${F(hours)}. Time is counted from the moment a problem is reported, and stops while the Service Provider is waiting for information it has asked the Customer for in writing.</p>
+<p>3.3 The Service Provider is not responsible for a missed service level to the extent it is caused by: (a) planned maintenance notified to the Customer at least 48 hours in advance; (b) anything the Customer, or the Customer's own systems, did or failed to do; or (c) an event described in clause 9.2.</p>
+<h3>4. Fees and payment</h3>
+<p>4.1 The Customer shall pay the fees in Part C of the Schedule. The fees do not include goods and services tax (GST). Wherever GST is payable on the Services, the Customer shall pay it in addition at the applicable rate, against a valid tax invoice. This includes GST shown on a revised invoice that the law allows the Service Provider to issue after it registers for GST.</p>
+<p>4.2 The Customer may deduct tax at source as the law requires and shall give the Service Provider the certificate for it. An amount deducted and deposited counts as paid.</p>
+<p>4.3 The Customer shall pay each invoice within ${F(msme?Math.min(d.paymentDays,45):d.paymentDays)} days of receiving it.</p>
+<p>4.4 ${msme?`The Service Provider has told the Customer that it is registered as a micro or small enterprise under the Micro, Small and Medium Enterprises Development Act, 2006 (Udyam Registration Number: ${DOTS}). Payment shall be made within the time that Act requires, and late payment carries interest as that Act provides.`:`An undisputed amount paid late carries simple interest at ${F("18")} percent a year from the due date until it is paid.`}</p>
+<p>4.5 If the Customer disagrees with an invoice, it shall say so in writing within 15 days, giving reasons, and pay the part that is not disputed on time.</p>
+<p>4.6 If an undisputed amount is still unpaid after its due date, the Service Provider may give the Customer written notice that it will suspend the Services unless the amount is paid within 7 days. If the amount is still unpaid at the end of those 7 days, the Service Provider may suspend the Services until it is paid, and shall resume them within 2 Business Days after payment is received. A suspension under this clause is not a breach by the Service Provider, and the service levels do not apply while it lasts.</p>
+<h3>5. Confidentiality and data</h3>
+<p>5.1 Each party shall keep the other's non-public business information secret, use it only for this Agreement, and share it only with those who need it and are bound to keep it secret, or where the law or a court requires. This continues for 3 years after this Agreement ends.</p>
+<p>5.2 Where the Service Provider handles personal data for the Customer, it shall use that data only to provide the Services, protect it with reasonable security, tell the Customer within ${F(d.breachHours)} hours of becoming aware of any unauthorised access to or loss of it, and return or delete it when this Agreement ends unless the law requires otherwise. Each party shall follow the Information Technology Act, 2000 and the Digital Personal Data Protection Act, 2023, to the extent they are in force and apply to it.</p>
+<h3>6. Ending this Agreement</h3>
+<p>6.1 Either party may end this Agreement by written notice if the other commits a serious breach and does not fix it within 30 days of written notice.</p>
+<p>6.2 Either party may end this Agreement without giving a reason by giving the other ${F(d.notice)} days' written notice.</p>
+<p>6.3 The Customer may end this Agreement by 30 days' written notice if the Service Provider misses a service level in any 3 months out of 6 consecutive months.</p>
+<p>6.4 When this Agreement ends, the Customer shall pay for the Services provided up to that date. Each party shall return or delete the other's confidential information. Clauses 5, 7 and 8 continue to apply.</p>
+<h3>7. Liability</h3>
+<p>7.1 Neither party is liable to the other for loss of profit or for any indirect loss.</p>
+<p>7.2 Each party's total liability under this Agreement is limited to the fees paid and payable in the 12 months before the claim.</p>
+<p>7.3 For a breach of clause 5, clause 7.1 does not apply and the limit in clause 7.2 is twice the amount stated there. Neither clause 7.1 nor clause 7.2 applies to the Customer's duty to pay the fees, or to fraud or wilful misconduct.</p>
+<h3>8. Governing law and disputes</h3>
+<p>8.1 This Agreement is governed by the laws of India.</p>
+<p>8.2 If there is a dispute, either party may give the other written notice of it. Senior people from both parties shall meet within 15 days of the notice to try to settle it.</p>
+<p>8.3 If it is not settled within 30 days of the notice, the courts at ${F(d.courtCity)} shall have exclusive jurisdiction, subject to any mediation that the Commercial Courts Act, 2015 requires before a suit is filed.</p>
+<p>8.4 Either party may ask a court for urgent interim relief at any time.</p>
+<h3>9. General</h3>
+<p>9.1 <b>Notices.</b> Notices must be in writing and sent to the address or email address in the signature block. A notice sent by email is received on the next Business Day, and one sent by post or courier on the third day after it is sent. A "Business Day" is any day other than a Sunday or a public holiday at the place of the receiving party.</p>
+<p>9.2 <b>Events beyond control.</b> Neither party is liable for delay caused by an event beyond its reasonable control, such as natural disaster, epidemic, war, act of government, or widespread failure of power or telecommunications, if it tells the other promptly and resumes as soon as it can. This does not excuse payment for Services already provided.</p>
+<p>9.3 <b>Relationship.</b> The parties are independent. Nothing here makes either one the partner, agent or employer of the other.</p>
+<p>9.4 <b>Transfer.</b> Neither party may transfer this Agreement without the other's written consent.</p>
+<p>9.5 <b>Whole agreement and changes.</b> This Agreement and its Schedule are the whole agreement between the parties on this subject. Any change must be in writing and signed by both.</p>
+<p>9.6 <b>If part is invalid.</b> If any part of this Agreement is found invalid, the rest stays in force.</p>
+<p>9.7 <b>Signing.</b> This Agreement may be signed in counterparts and by electronic signature in accordance with the Information Technology Act, 2000.</p>
+<p>9.8 <b>Stamp duty.</b> Stamp duty on this Agreement shall be paid by ${F("the Customer")} at or before signing.</p>
+<h3>Schedule</h3>
+<p><b>Part A: Services</b></p>
+<p>${F(p.serviceDesc||"")}</p>
+<p>Not included: ${F(p.exclusions||"")}.</p>
+<p>The Services are provided during ${F(hours)}.</p>
+<p><b>Part B: Service levels</b></p>
+<table><tr><th>Service level</th><th>Target</th></tr>
+${d.slUptime?`<tr><td>Uptime: the share of the service hours in a month in which the Services are working</td><td>At least ${F(p.uptime)} percent</td></tr>`:""}
+<tr><td>Urgent problem: the Services are not working</td><td>Reply within ${F(p1[0])}; fix within ${F(p1[1])}</td></tr>
+<tr><td>Other problem</td><td>Reply within ${F(p2[0])}; fix within ${F(p2[1])}</td></tr></table>
+<p><b>Part C: Fees</b></p>
+<p>INR ${F(inr(p.feeAmount||0))} per ${F(unit)}, plus GST where payable, invoiced ${F(d.billingFreq)} ${F(d.billingTiming)}.</p>
+<h3>Signatures</h3>
+<table><tr><th></th><th>Service Provider</th><th>Customer</th></tr>
+<tr><td>Name of party</td><td>${F(d.providerName)}</td><td>${F(d.customerName)}</td></tr>
+<tr><td>Signature</td><td></td><td></td></tr>
+<tr><td>Name and designation of signatory</td><td>${DOTS}</td><td>${DOTS}</td></tr>
+<tr><td>Address for notices</td><td>${DOTS}</td><td>${DOTS}</td></tr>
+<tr><td>Email for notices</td><td>${providerEmail}</td><td>${customerEmail}</td></tr></table>
+<h3>Before you sign</h3>
+<p>&bull; <b>Stamp duty.</b> Pay stamp duty as applicable in the state where you sign, on stamp paper or by e-stamping, at or before signing.${d.userState==="Maharashtra"?" In Maharashtra this is ₹500 under Article 5(h)(B) of the Maharashtra Stamp Act, 1958.":""} An unstamped agreement cannot be relied on in court until the duty and a penalty are paid.</p>
+<p>&bull; <b>Authority.</b> A company or LLP signatory should hold a board resolution or written authorisation.</p>
+<p>&bull; <b>Fill in the blanks.</b> Complete every dotted line before signing: the place and date, each party's address and email for notices, and the name and designation of each person signing.${msme?` Add ${esc(d.providerName)}'s Udyam registration number in clause 4.4.`:""}</p>
+<p>&bull; <b>Check the numbers.</b> Read the Schedule against what you have actually agreed. Every figure in it came from your answers.</p>
+<p>&bull; <b>Not covered.</b> This basic draft has no audit rights, no handover help at the end, no arbitration clause, and no terms for regulated customers such as banks or insurers. If any of these matter to your deal, book a review with a NitiSara lawyer before you sign.</p>
+</div>`;
+}
+
+function traceView(){
+  const d=result.d; const firedIds=new Set(result.fired.map(r=>r.id));
+  let rows = ENTRIES.map(e=>`<tr><td>${e.id}</td><td>${esc(e.title)}</td><td>${esc(e.fires||"")}</td><td class="${firedIds.has(e.id)?"fired":"notfired"}">${firedIds.has(e.id)?"Fires":"No"}</td></tr>`).join("");
+  const shown = {role:d.role, user_entity:d.userEntity, customer_is_company:d.customerCompany, category:d.category, annual_fee:d.annual,
+    billing:`${d.billingFreq}, ${d.billingTiming}`, payment_days:d.paymentDays, credit_exposure:Math.round(d.creditExposure), cap_amount:d.cap,
+    term_months:d.term, notice_days:d.notice, uptime_promised:d.slUptime, messaging_only:d.chatOnly, onsite:d.onsite, personal_data:d.pd,
+    sensitive:d.sensitive, data_abroad:d.abroad, msme:d.msme, their_arbitration:d.theirArb, security_asked:d.security, group:d.group,
+    guards:d.guards, subcontractors:d.subs, core_work:d.core, provider_gst_registered:d.providerGst, user_city:d.userCity, court_city:d.courtCity, scope_short:d.scopeShort};
+  return `<p class="note">What the system derived from the answers, and how each of the 38 live rules came out. The rules are the same ones as in trigger_test.py.</p>
+  <pre>${esc(JSON.stringify(shown,null,2))}</pre>
+  <table class="trace"><tr><th>ID</th><th>Risk</th><th>Fires when</th><th>Result</th></tr>${rows}</table>`;
+}
+
+// ---------- Presets ----------
+const PRESETS = {
+  agency:{role:"P",userName:"Pixel Lane Studio",otherName:"Harbour Foods Private Limited",email:"hello@pixellane.in",category:"agency",
+    serviceDesc:"Monthly social media management: 12 posts and 4 reels a month, paid ad campaign setup and a monthly report.",
+    exclusions:"ad spend, photo shoots and influencer fees",startDate:"2026-12-01",term:12,feeAmount:75000,feeUnit:"month",billing:"monthly|after the period",
+    paymentDays:30,channels:"WhatsApp",notice:30,personalData:"contact",userCity:"Navi Mumbai",courtCity:"__other",courtOther:"Bengaluru",
+    entity:"prop",msme:"notsure",theirPaper:"no",custType:"none",security:false,group:"no",subs:true},
+  saas:{role:"C",userName:"Veda Clinics Pvt Ltd",otherName:"CloudNest Technologies LLP",email:"ops@vedaclinics.in",category:"saas",
+    serviceDesc:"Hosted patient appointment and billing software for 6 clinics, with data backups, updates and support.",
+    exclusions:"custom development and data migration from the old system",startDate:"2026-12-15",term:24,feeAmount:150000,feeUnit:"month",billing:"quarterly|in advance",
+    paymentDays:30,uptime:"99.9",channels:"email and a ticket portal",notice:60,personalData:"yes",userCity:"Pune",courtCity:"__other",courtOther:"Bengaluru",
+    msme:"yes",theirPaper:"arb",custType:"none",sensitive:"health records",group:"no"},
+  facility:{role:"P",userName:"Shree Ganesh Facility Services",otherName:"Orbit Malls Limited",email:"accounts@shreeganeshfs.in",category:"facility",
+    serviceDesc:"Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts, with daily checklists.",
+    exclusions:"cleaning chemicals beyond the agreed list, pest control",startDate:"2026-11-20",term:24,feeAmount:300000,feeUnit:"month",billing:"monthly|after the period",
+    paymentDays:45,channels:"email and phone",notice:30,onsite:true,userCity:"Thane",courtCity:"Thane",
+    entity:"partnership",firmRegistered:"no",msme:"yes",theirPaper:"noarb",custType:"none",security:true,group:"no",guards:true,gstReg:true}
+};
+function runPreset(key){
+  reset();
+  const A = PRESETS[key];
+  // fast-forward: answer each asked step with the preset value
+  document.getElementById("chat").innerHTML="";
+  stepIndex=0; counts={up:0,deal:0,probe:0}; p={}; log=[];
+  while (stepIndex < STEPS.length){
+    const s=STEPS[stepIndex];
+    if (s.ask && !s.ask(p)){ stepIndex++; continue; }
+    if (s.kind==="info"){ bubble(s.q,"bot","info"); stepIndex++; continue; }
+    bubble(s.qFn?s.qFn(p):s.q,"bot",s.kind);
+    let v = A[s.k];
+    if (v===undefined){ const ch=(s.chipsFn?s.chipsFn(p):s.chips); v = ch?ch[0][0]:""; }
+    let label = v;
+    const ch=(s.chipsFn?s.chipsFn(p):s.chips);
+    if (ch){ const f=ch.find(c=>String(c[0])===String(v)); if(f) label=f[1]; }
+    if (s.num) label = Number(v).toLocaleString("en-IN");
+    bubble(String(label),"user");
+    p[s.k]=v; counts[s.kind]++;
+    if (s.k==="courtCity" && v!=="__other") p.courtCityFinal=v;
+    if (s.k==="courtOther") p.courtCityFinal=v;
+    stepIndex++;
+  }
+  updateCounts(); finish();
+}
+
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>runPreset(b.dataset.preset));
+document.getElementById("restart").onclick=reset;
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); currentTab=b.dataset.tab; render();
+});
+reset();
+</script>
+</body>
+</html>

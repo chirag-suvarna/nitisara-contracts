@@ -1,0 +1,30 @@
+id: RL2-13
+pack_version: 1.0.0
+short_name: Extra work, or an unsigned-off milestone, may go unpaid
+shown_to: provider with a short scope or paid by milestones.
+trigger: role == 'provider' && (scope_short || fee_model == 'milestones')
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: '{{customer_name}} can get extra work from you for free'
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{customer_name}} asks for extra work or refuses to sign off a milestone
+    and: and you do the extra work on a call or WhatsApp request without a written price
+    then: then you may not be paid for it, because clause 1.2 covers only work agreed in writing, and courts refuse separate claims where a contract already covers the work (Sports Authority of Assam v
+      Larsen and Toubro, Gau HC, 2022; MTNL v Tata Communications, SC, 2019).
+  conduct_slot: extra_work_agreed_how
+authorities:
+  law: Contract Act s. 70. Free draft cl. 1.2. For a micro or small supplier, MSMED Act s. 2(b) deems acceptance if the buyer raises no written objection within 15 days.
+  reported_case: L&T did extra earth-filling on a sports complex without the employer's prior consent. The Gauhati High Court set aside the award paying for it (Sports Authority of Assam v Larsen and Toubro,
+    21 Dec 2022). In MTNL v Tata Communications (SC, 6 Jun 2019), a quantum meruit claim was held not maintainable where purchase orders fixed the terms.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: where extra work falls clearly outside the written agreement and the client takes the benefit, s. 70 can still yield a reasonable payment (V.R. Subramanyam v B. Thayappa, SC, 1961). This is decided
+  on the facts.
+fix: a detailed scope, a change-request process with a rate card, and acceptance criteria with a deemed-acceptance period.
+v2_fires_note: user_role = provider, and C1 is under 300 characters or tagged vague_scope, or F1 = milestones.

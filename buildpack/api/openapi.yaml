@@ -1,0 +1,527 @@
+openapi: 3.1.0
+info:
+  title: NitiSara Legal AI, SLA app API
+  version: 1.0.0
+  description: |
+    Contract between the web client, the lawyer console and the backend.
+    All money is in whole rupees (integer). All times are ISO 8601 with offset; business dates are Asia/Kolkata.
+    Client endpoints use a session cookie issued by POST /v1/sessions and, for return visits, a magic-link token.
+    Console endpoints require a staff bearer token (role advocate or admin).
+servers:
+  - url: https://api.nitisara.example/v1
+    description: ASSUMPTION placeholder host (see docs/13-open-issues.md OI-01)
+security:
+  - clientSession: []
+tags:
+  - {name: intake}
+  - {name: results}
+  - {name: payments}
+  - {name: matters}
+  - {name: console}
+  - {name: system}
+paths:
+  /sessions:
+    post:
+      tags: [intake]
+      summary: Start an intake session with the four pre-chat answers and the privacy consent
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCreate'}
+      responses:
+        '201':
+          description: Session created. Sets the session cookie.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatTurn'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /sessions/{session_id}/messages:
+    post:
+      tags: [intake]
+      summary: Send a free-text chat message; the server extracts slots and returns the next turn
+      parameters: [{$ref: '#/components/parameters/SessionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string, minLength: 1, maxLength: 4000}
+      responses:
+        '200':
+          description: Next assistant turn
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatTurn'}
+        '409': {$ref: '#/components/responses/WrongState'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /sessions/{session_id}/answers:
+    post:
+      tags: [intake]
+      summary: Answer a one-tap question (deal slot chips, probe or conduct question)
+      parameters: [{$ref: '#/components/parameters/SessionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question_id, value]
+              properties:
+                question_id: {type: string, examples: [P3, keeps_working_when_unpaid, termination_notice_days]}
+                value: {description: 'Option value from the question, or a typed value for a deal slot'}
+      responses:
+        '200':
+          description: Next assistant turn
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatTurn'}
+        '409': {$ref: '#/components/responses/WrongState'}
+        '422': {$ref: '#/components/responses/Invalid'}
+  /sessions/{session_id}/scope-confirmation:
+    post:
+      tags: [intake]
+      summary: Accept or edit the legal rewrite of the service description (Schedule Part A)
+      parameters: [{$ref: '#/components/parameters/SessionId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accepted]
+              properties:
+                accepted: {type: boolean}
+                edited_text: {type: string, maxLength: 6000}
+      responses:
+        '200':
+          description: Next assistant turn
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatTurn'}
+  /sessions/{session_id}/complete:
+    post:
+      tags: [intake]
+      summary: Close the chat, run the engine and create the result (free draft and risk list)
+      parameters: [{$ref: '#/components/parameters/SessionId'}]
+      responses:
+        '201':
+          description: Result created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FreeResult'}
+        '409': {$ref: '#/components/responses/WrongState'}
+  /results/{result_id}:
+    get:
+      tags: [results]
+      summary: The free screen (top three in full, the rest locked by title and severity)
+      parameters: [{$ref: '#/components/parameters/ResultId'}]
+      responses:
+        '200':
+          description: Free result, or full result when the risk list is unlocked
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FreeResult'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /results/{result_id}/risks:
+    get:
+      tags: [results]
+      summary: Full risk list, available once the RISK_LIST entitlement exists for this result
+      parameters: [{$ref: '#/components/parameters/ResultId'}]
+      responses:
+        '200':
+          description: All fired risks in rank order, with limits and fixes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/RiskFull'}
+        '402': {description: Not unlocked}
+  /results/{result_id}/draft:
+    get:
+      tags: [results]
+      summary: Download the free draft as an editable, watermarked .docx
+      parameters: [{$ref: '#/components/parameters/ResultId'}]
+      responses:
+        '200':
+          description: The draft
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, contentMediaType: application/vnd.openxmlformats-officedocument.wordprocessingml.document}
+  /quotes:
+    post:
+      tags: [payments]
+      summary: Price a product for this result after credits, without creating an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrderCreate'}
+      responses:
+        '200':
+          description: Quote
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Quote'}
+  /orders:
+    post:
+      tags: [payments]
+      summary: Create an order, apply available credit, and create the Cashfree order
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrderCreate'}
+      responses:
+        '201':
+          description: Order created. If amount_payable is 0 the order is paid at once from credit and no Cashfree order exists.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '409': {description: An order for this product and result is already paid or pending}
+  /orders/{order_id}:
+    get:
+      tags: [payments]
+      summary: Order status (the client polls this after returning from checkout)
+      parameters: [{$ref: '#/components/parameters/OrderId'}]
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+  /webhooks/cashfree:
+    post:
+      tags: [payments]
+      summary: Cashfree payment and refund webhooks (signature-verified, idempotent)
+      security: []
+      parameters:
+        - {name: x-webhook-signature, in: header, required: true, schema: {type: string}}
+        - {name: x-webhook-timestamp, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: Raw Cashfree payload; verified on the raw bytes before parsing}
+      responses:
+        '200': {description: Acknowledged (returned for duplicates too)}
+        '401': {description: Signature mismatch}
+  /credits:
+    get:
+      tags: [payments]
+      summary: Live credits for the signed-in client email
+      responses:
+        '200':
+          description: Credits
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Credit'}
+  /matters/{matter_id}:
+    get:
+      tags: [matters]
+      summary: Client view of a paid consultation or reviewed contract
+      parameters: [{$ref: '#/components/parameters/MatterId'}]
+      responses:
+        '200':
+          description: Matter
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Matter'}
+  /matters/{matter_id}/revision-requests:
+    post:
+      tags: [matters]
+      summary: Client asks for a revision of a delivered reviewed contract (2 included)
+      parameters: [{$ref: '#/components/parameters/MatterId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comments]
+              properties:
+                comments: {type: string, minLength: 5, maxLength: 8000}
+      responses:
+        '201':
+          description: Revision opened
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Matter'}
+        '409': {description: 'No revisions left, or no delivery to revise yet'}
+  /console/matters:
+    get:
+      tags: [console]
+      summary: Review queue
+      security: [{staffBearer: []}]
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/MatterStatus'}}
+        - {name: assignee, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Matters, oldest due first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Matter'}
+  /console/matters/{matter_id}:
+    get:
+      tags: [console]
+      summary: Case file
+      security: [{staffBearer: []}]
+      parameters: [{$ref: '#/components/parameters/MatterId'}]
+      responses:
+        '200':
+          description: Case file
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseFile'}
+  /console/matters/{matter_id}/transitions:
+    post:
+      tags: [console]
+      summary: Move a matter through its states (accept, schedule, deliver, close, conflict)
+      security: [{staffBearer: []}]
+      parameters: [{$ref: '#/components/parameters/MatterId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: {$ref: '#/components/schemas/MatterStatus'}
+                note: {type: string}
+                delivery_file_id: {type: string, format: uuid}
+                scheduled_at: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Updated matter
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Matter'}
+        '409': {description: Transition not allowed from the current state}
+  /console/refunds:
+    post:
+      tags: [console]
+      summary: Refund an order (admin only); credit consequences per docs/06
+      security: [{staffBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, reason]
+              properties:
+                order_id: {type: string}
+                reason: {type: string}
+      responses:
+        '202': {description: Refund requested at Cashfree}
+  /rulepack:
+    get:
+      tags: [system]
+      summary: Active rule pack version and checksum
+      security: []
+      responses:
+        '200':
+          description: Version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pack_version: {type: string}
+                  released_on: {type: string, format: date}
+                  sha256: {type: string}
+components:
+  securitySchemes:
+    clientSession: {type: apiKey, in: cookie, name: ns_session}
+    staffBearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    SessionId: {name: session_id, in: path, required: true, schema: {type: string, format: uuid}}
+    ResultId: {name: result_id, in: path, required: true, schema: {type: string, format: uuid}}
+    OrderId: {name: order_id, in: path, required: true, schema: {type: string}}
+    MatterId: {name: matter_id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Invalid:
+      description: Validation failed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    WrongState:
+      description: The session is not in a state that accepts this call
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    RateLimited:
+      description: Too many messages
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    SessionCreate:
+      type: object
+      required: [role, user_name, other_name, email, consent]
+      properties:
+        role: {enum: [provider, customer]}
+        user_name: {type: string, minLength: 2, maxLength: 160}
+        other_name: {type: string, minLength: 2, maxLength: 160}
+        email: {type: string, format: email}
+        consent:
+          type: object
+          required: [notice_version, accepted_at]
+          properties:
+            notice_version: {type: string}
+            accepted_at: {type: string, format: date-time}
+            marketing_opt_in: {type: boolean, default: false}
+        utm: {type: object, additionalProperties: {type: string}}
+    ChatTurn:
+      type: object
+      required: [session_id, state, messages]
+      properties:
+        session_id: {type: string, format: uuid}
+        state: {enum: [CHAT_DEAL, CHAT_PROBES, CHAT_CONDUCT, SCOPE_CONFIRM, READY, ROUTED_TO_REVIEW, COMPLETE]}
+        messages:
+          type: array
+          items:
+            type: object
+            required: [from, text]
+            properties:
+              from: {enum: [assistant, user]}
+              text: {type: string}
+        question:
+          description: Present when the next turn is a one-tap question
+          type: object
+          properties:
+            question_id: {type: string}
+            text: {type: string}
+            options:
+              type: array
+              items:
+                type: object
+                properties:
+                  value: {}
+                  label: {type: string}
+            multi: {type: boolean}
+        scope_rewrite: {type: string, description: Present in SCOPE_CONFIRM}
+        settled_slots: {type: object, additionalProperties: true}
+    RiskCard:
+      type: object
+      required: [rank, id, title, severity, locked]
+      properties:
+        rank: {type: integer}
+        id: {type: string}
+        title: {type: string}
+        severity: {enum: [Critical, Serious, Notable]}
+        group: {enum: [other_side, own_duty]}
+        locked: {type: boolean}
+        text: {type: [string, 'null'], description: Null when locked}
+    RiskFull:
+      allOf:
+        - {$ref: '#/components/schemas/RiskCard'}
+        - type: object
+          properties:
+            limits: {type: string}
+            fix: {type: string}
+            law: {type: string}
+    FreeResult:
+      type: object
+      required: [result_id, pack_version, risks, draft_url]
+      properties:
+        result_id: {type: string, format: uuid}
+        pack_version: {type: string}
+        risks:
+          type: array
+          items: {$ref: '#/components/schemas/RiskCard'}
+        risk_count: {type: integer}
+        draft_url: {type: string, format: uri}
+        routed_to_review: {type: boolean}
+        unlocked: {type: boolean}
+    Product: {enum: [RISK_LIST, CONSULTATION, REVIEWED_CONTRACT]}
+    OrderCreate:
+      type: object
+      required: [result_id, product, phone]
+      properties:
+        result_id: {type: string, format: uuid}
+        product: {$ref: '#/components/schemas/Product'}
+        phone: {type: string, pattern: '^[6-9][0-9]{9}$', description: Required by Cashfree customer_details}
+    Quote:
+      type: object
+      required: [product, list_price, credit_applied, amount_payable]
+      properties:
+        product: {$ref: '#/components/schemas/Product'}
+        list_price: {type: integer}
+        credit_applied: {type: integer}
+        amount_payable: {type: integer}
+        credits_used:
+          type: array
+          items: {type: string, format: uuid}
+    Order:
+      type: object
+      required: [order_id, status, product, list_price, credit_applied, amount_payable]
+      properties:
+        order_id: {type: string}
+        status: {enum: [CREATED, PENDING, PAID, FAILED, EXPIRED, REFUND_PENDING, REFUNDED, PARTIALLY_REFUNDED]}
+        product: {$ref: '#/components/schemas/Product'}
+        list_price: {type: integer}
+        credit_applied: {type: integer}
+        amount_payable: {type: integer}
+        payment_session_id: {type: [string, 'null'], description: Cashfree session for the checkout SDK; null when amount_payable is 0}
+        matter_id: {type: [string, 'null'], format: uuid}
+    Credit:
+      type: object
+      required: [credit_id, amount_remaining, expires_at, status]
+      properties:
+        credit_id: {type: string, format: uuid}
+        source_order_id: {type: string}
+        amount_original: {type: integer}
+        amount_remaining: {type: integer}
+        expires_at: {type: string, format: date-time}
+        status: {enum: [LIVE, PARTLY_USED, USED, EXPIRED, REVOKED]}
+    MatterStatus: {enum: [NEW, ACCEPTED, CONFLICT_CHECK_FAILED, SCHEDULED, IN_REVIEW, DELIVERED, REVISION_REQUESTED, CLOSED, CANCELLED]}
+    Matter:
+      type: object
+      required: [matter_id, product, status, due_at]
+      properties:
+        matter_id: {type: string, format: uuid}
+        product: {$ref: '#/components/schemas/Product'}
+        status: {$ref: '#/components/schemas/MatterStatus'}
+        assignee: {type: [string, 'null']}
+        due_at: {type: string, format: date-time}
+        revisions_used: {type: integer, minimum: 0, maximum: 2}
+        revisions_included: {type: integer, const: 2}
+        scheduled_at: {type: [string, 'null'], format: date-time}
+    CaseFile:
+      allOf:
+        - {$ref: '#/components/schemas/Matter'}
+        - type: object
+          properties:
+            client: {type: object}
+            answers: {type: object, description: Intake answers as given}
+            facts: {type: object, description: Derived facts}
+            chat_transcript: {type: array, items: {type: object}}
+            risks: {type: array, items: {$ref: '#/components/schemas/RiskFull'}}
+            free_draft_file_id: {type: string, format: uuid}
+            other_side_paper_file_ids: {type: array, items: {type: string, format: uuid}}
+            pack_version: {type: string}
+            history: {type: array, items: {type: object}}

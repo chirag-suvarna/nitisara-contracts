@@ -1,0 +1,29 @@
+id: RL2-12
+pack_version: 1.0.0
+short_name: Your vendor's MSME status overrides your contract
+shown_to: customer whose provider is a micro or small enterprise.
+trigger: role == 'customer' && provider_msme == 'yes'
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: '{{provider_name}}''s MSME status lets it override your contract'
+  tier: C
+  ranking_value: annual_fee_value
+  wording:
+    if: If {{provider_name}} takes a payment dispute to the MSME Facilitation Council
+    and: and you hold back payment beyond 45 days of accepting the work
+    then: then the Council decides the case in its own forum whatever your contract says, compound interest at about {{msme_rate}}% a year runs on the delay, and you must deposit 75% of any award before
+      you can challenge it (MSMED Act ss. 15 to 19; Goodyear India v Norton Intech, SC, 2012; Gujarat State Civil Supplies v Mahakali Foods, SC, 2022).
+authorities:
+  law: 'MSMED Act ss. 15, 16, 18(4) and 19. Gujarat State Civil Supplies v Mahakali Foods (SC, 31 Oct 2022): s. 18 overrides an arbitration agreement. Income-tax Act, 2025, s. 37(2)(g), the successor to
+    s. 43B(h).'
+  reported_case: Goodyear India challenged a Facilitation Council award of about ₹80.11 lakh in principal. The Supreme Court held the 75% pre-deposit mandatory (15 Mar 2012). In Harcharan Dass Gupta v Union
+    of India (2025 INSC 689), the contract named Bengaluru as the seat of arbitration, but the Supreme Court restored MSME Council proceedings in Delhi.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: applies only to micro and small suppliers. Courts can allow the 75% deposit in instalments.
+fix: an acceptance step that starts the 45-day clock deliberately, a written-objection route within 15 days, and a payment workflow that meets the deadline.
+v2_fires_note: user_role = customer and provider_msme = true.

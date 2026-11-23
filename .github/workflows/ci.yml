@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    name: Repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Required project files
+        shell: bash
+        run: |
+          set -eu
+          for file in \
+            .gitignore \
+            .env.example \
+            README.md \
+            AGENTS.md \
+            CONTRIBUTING.md \
+            SECURITY.md \
+            requirements.txt \
+            skills-lock.json \
+            package.json \
+            package-lock.json \
+            next.config.ts \
+            vercel.json \
+            tsconfig.json \
+            src/proxy.ts \
+            src/app/layout.tsx \
+            src/instrumentation.ts \
+            src/lib/mongo/client.ts \
+            src/app/api/graphql/route.ts \
+            src/lib/email/send.ts \
+            services/go/go.mod \
+            services/go/go.sum \
+            go.work \
+            tests/go/go.mod \
+            tests/go/go.sum \
+            tests/unit/mongo-options.test.ts \
+            tests/edge/http-limits.test.ts \
+            tests/edge/graphql-schema.test.ts \
+            scripts/final-check.sh \
+            scripts/send-email.ts
+          do
+            test -f "$file"
+          done
+
+      - name: Tests stay under tests
+        shell: bash
+        run: |
+          set -eu
+          leftovers="$(find src services/go -type f \( -name '*.test.ts' -o -name '*_test.go' \) || true)"
+          if [ -n "$leftovers" ]; then
+            printf '%s\n' "$leftovers"
+            echo "Tests belong under tests/."
+            exit 1
+          fi
+
+      - name: Refuse tracked secret env files
+        shell: bash
+        run: |
+          set -eu
+          tracked="$(git ls-files | grep -E '(^|/)\.env($|\.local$|\.production$|\.development$|\.production\.local$|\.development\.local$)' || true)"
+          if [ -n "$tracked" ]; then
+            printf '%s\n' "$tracked"
+            echo "Secret env files must stay untracked."
+            exit 1
+          fi
+
+      - name: Example env has no assigned secrets
+        shell: bash
+        run: |
+          set -eu
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          bad = []
+          text = Path(".env.example").read_text(encoding="utf-8")
+          for number, line in enumerate(text.splitlines(), 1):
+              stripped = line.strip()
+              if not stripped or stripped.startswith("#") or "=" not in stripped:
+                  continue
+              key, _, value = stripped.partition("=")
+              if value.strip().strip("'\""):
+                  bad.append(f"{number}:{key.strip()}")
+          if bad:
+              print(".env.example must keep values empty:")
+              print("\n".join(bad))
+              sys.exit(1)
+          PY
+
+      - name: Install Python requirements
+        shell: bash
+        run: python3 -m pip install --disable-pip-version-check -r requirements.txt
+
+  build:
+    name: Next.js build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Node
+        # actions/setup-node v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        shell: bash
+        run: npm ci
+
+      - name: Test
+        shell: bash
+        run: npm test
+
+      - name: Email script refuses when unconfigured
+        shell: bash
+        run: bash scripts/final-check.sh email
+
+      - name: Build
+        shell: bash
+        run: npm run build
+
+      - name: Install Chromium for end-to-end tests
+        shell: bash
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: End-to-end tests
+        shell: bash
+        run: npm run test:e2e
+
+  go:
+    name: Go tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Go
+        # actions/setup-go v6.1.0
+        uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            services/go/go.sum
+            tests/go/go.sum
+
+      - name: Test
+        shell: bash
+        run: bash scripts/final-check.sh go

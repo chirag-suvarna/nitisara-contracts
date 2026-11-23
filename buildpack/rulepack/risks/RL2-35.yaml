@@ -1,0 +1,27 @@
+id: RL2-35
+pack_version: 1.0.0
+short_name: Your fee is fixed even if your costs rise
+shown_to: provider in a labour-heavy category, or on a term of 24 months or more.
+trigger: role == 'provider' && (category in ['facility', 'staffing', 'bpo', 'logistics'] || initial_term_months >= 24)
+variants:
+- role: provider
+  group: other_side
+  severity: Notable
+  title: Your costs can rise, but your fee cannot
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{customer_name}} refuses to raise the fee when wages, fuel or other costs go up
+    and: and you commit to {{initial_term_months}} months at a fixed price
+    then: then you carry the whole increase, because a rise in costs does not release you from the contract (Energy Watchdog v CERC, SC, 2017; Alopi Parshad & Sons v Union of India, SC, 1960).
+authorities:
+  law: Contract Act s. 56; Energy Watchdog (above); Alopi Parshad & Sons v Union of India (SC, 1960).
+  reported_case: in Energy Watchdog v CERC (SC, 11 Apr 2017), power generators faced a sharp rise in the price of imported coal after Indonesia changed its export rules. The Court held that the unexpected
+    rise did not absolve them from performing their contracts.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: a change in law that a contract expressly makes a ground for adjusting the price is different, but this draft has no such clause.
+fix: an annual escalation, or a pass-through of statutory wage increases.
+v2_fires_note: user_role = provider, and G4 is facility management, staffing, BPO or logistics, or initial_term_months is 24 or more.

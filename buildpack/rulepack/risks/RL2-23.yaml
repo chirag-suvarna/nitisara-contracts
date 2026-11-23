@@ -1,0 +1,32 @@
+id: RL2-23
+pack_version: 1.0.0
+short_name: If your customer becomes insolvent, you stand near the back
+shown_to: provider billing a company after the work, with ₹2 lakh or more at risk.
+trigger: role == 'provider' && customer_is_company && billing_timing == 'after_period' && credit_exposure >= 200000.0
+variants:
+- role: provider
+  group: other_side
+  severity: Notable
+  title: If {{customer_name}} goes under, you are paid last
+  tier: C
+  ranking_value: credit_exposure
+  wording:
+    if: If {{customer_name}} stops paying and becomes insolvent
+    and: and you keep working while invoices are overdue
+    then: then about ₹{{credit_exposure}} can be lost, the insolvency proceedings freeze your recovery, and unpaid suppliers are paid after secured lenders, workers and the government (IBC ss. 14 and 53;
+      Mobilox Innovations v Kirusa Software, SC, 2017).
+  conduct_slot: keeps_working_when_unpaid
+authorities:
+  law: 'Insolvency and Bankruptcy Code, 2016, ss. 8 and 9(5)(ii)(d). Section 4 threshold of ₹1 crore (notification of 24 Mar 2020). Section 14 (moratorium). Section 53(1) (order of distribution in liquidation:
+    operational creditors are in clause (f)).'
+  reported_case: Kirusa provided tele-voting services to Mobilox and invoiced for them. Mobilox withheld payment, alleging in an email of 30 Jan 2015 that Kirusa had breached their non-disclosure agreement.
+    That was well before Kirusa's demand notice. The Supreme Court held that a real dispute existed before the notice, and Kirusa's insolvency application failed (Mobilox Innovations v Kirusa Software,
+    21 Sep 2017). The Court said the dispute must be plausible, not a patently feeble argument, and that it does not test whether the defence will succeed.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: a civil suit, or for a registered micro or small supplier the MSME Council route (RL2-11, RL2-12), stays open, but neither moves faster than the customer's ability to pay. The moratorium applies
+  only once proceedings against the customer are admitted.
+fix: advance or milestone billing, a deposit, and a short window to dispute invoices in writing, after which they are treated as accepted.
+v2_fires_note: user_role = provider, the customer is a company (B2 of the other party), billing is in arrears, and credit exposure is ₹2 lakh or more.

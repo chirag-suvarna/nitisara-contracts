@@ -1,0 +1,28 @@
+id: RL2-09
+pack_version: 1.0.0
+short_name: A bank guarantee can be cashed before any dispute is decided
+shown_to: provider asked for a guarantee or deposit.
+trigger: role == 'provider' && security_asked
+variants:
+- role: provider
+  group: other_side
+  severity: Critical
+  title: '{{customer_name}} can cash your bank guarantee before any dispute is decided'
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{customer_name}} invokes your bank guarantee over a complaint about your work
+    and: and you give an unconditional guarantee, as banks usually issue them
+    then: then the bank must pay on demand, and a court will stop it only for egregious fraud or irretrievable injustice (U.P. State Sugar Corporation v Sumac International, SC, 1997; Himadri Chemicals
+      v Coal Tar Refining, SC, 2007).
+authorities:
+  law: the two cases above. A guarantee is a contract independent of the underlying agreement.
+  reported_case: the Supreme Court has refused to restrain encashment on a disputed claim, limiting injunctions to egregious fraud or irretrievable injustice (U.P. State Sugar Corporation v Sumac International,
+    1997; Himadri Chemicals v Coal Tar Refining, 2007).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: a cash deposit or retention is governed by the contract's own terms, not this rule.
+fix: conditions for calling the guarantee, notice before a call, a cap, and dates for reduction and return.
+v2_fires_note: security_asked* = yes, or the paragraph carries the tag bank_guarantee.

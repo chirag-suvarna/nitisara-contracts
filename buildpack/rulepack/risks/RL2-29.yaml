@@ -1,0 +1,28 @@
+id: RL2-29
+pack_version: 1.0.0
+short_name: Unpaid invoices become unrecoverable after three years
+shown_to: every provider.
+trigger: role == 'provider'
+variants:
+- role: provider
+  group: other_side
+  severity: Notable
+  title: Promises of payment can cost you the whole debt
+  tier: C
+  ranking_value: credit_exposure
+  wording:
+    if: If {{customer_name}} keeps saying payment is coming next week
+    and: and you keep chasing on calls and WhatsApp without getting a signed acknowledgment of the amount due
+    then: then each unpaid invoice becomes unrecoverable three years after it fell due. Reminders do not extend that time (Limitation Act ss. 3, 18 and 19).
+  conduct_slot: how_followups_happen
+authorities:
+  law: Limitation Act, 1963, ss. 3, 18 and 19, and the Schedule (three years for money due under a contract); B.K. Educational Services (above).
+  reported_case: 'the statute imposes this directly: a court must dismiss a suit filed after the period, even if the defence is not raised (s. 3). In B.K. Educational Services v Parag Gupta (SC, 11 Oct
+    2018), the Court held that the Limitation Act applies to insolvency applications.'
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the period runs separately for each invoice, and an acknowledgment counts only if made before the period expires.
+fix: a diary date for every unpaid invoice, and a written balance confirmation from the customer each year.
+v2_fires_note: user_role = provider.

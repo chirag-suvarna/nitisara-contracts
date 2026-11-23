@@ -1,0 +1,39 @@
+id: RL2-38
+pack_version: 1.0.0
+short_name: Borrowed images, fonts, music or code can make both of you infringers
+shown_to: customer, in agency or software work. (The provider's version is under own duties.)
+trigger: category in ['agency', 'software']
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: '{{provider_name}}''s borrowed images, fonts or code can get you sued'
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{provider_name}} uses images, fonts, music, templates or code without the right licence
+    and: and you publish the work believing it is cleared
+    then: then the owner can sue you as well as {{provider_name}}, and your recovery from {{provider_name}} stops at ₹{{cap_amount}} (Copyright Act s. 51; free draft cl. 7.2).
+  addenda:
+  - when: category == 'software'
+    text: Some open-source licences also require you to release your own source code if you distribute software built on them.
+  conduct_slot: reviews_before_publishing
+- role: provider
+  group: own_duty
+  severity: Serious
+  title: Unlicensed material makes you an infringer
+  wording:
+    duty: If you use images, fonts, music, templates or code outside their licence terms, then you and {{customer_name}} can both be sued, and doing it knowingly is a criminal offence punishable with six
+      months to three years in prison, which the police can act on without a warrant (Copyright Act ss. 51 and 63; Knit Pro International v State of NCT of Delhi, SC, 2022).
+authorities:
+  law: Copyright Act, 1957, ss. 14, 30, 51, 55 and 63; Knit Pro (above).
+  reported_case: in Knit Pro International v State of NCT of Delhi (SC, 20 May 2022), the Court held that an offence under s. 63 of the Copyright Act is cognizable and non-bailable, so the police can register
+    a case and arrest without a warrant.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: where the infringer did not know, and had no reasonable ground to believe, that copyright subsisted in the work, s. 55 limits civil relief to an injunction and the profits made. The criminal offence
+  needs knowledge.
+fix: a register of licences for every asset used, a warranty that the deliverables are cleared, and for software an open-source policy.
+v2_fires_note: G4 is marketing or creative agency, or software development.

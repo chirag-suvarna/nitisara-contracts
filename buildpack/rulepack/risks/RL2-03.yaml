@@ -1,0 +1,28 @@
+id: RL2-03
+pack_version: 1.0.0
+short_name: As a proprietor or partner, the liability limits are your personal limits
+shown_to: provider that is a sole proprietor or partnership firm.
+trigger: role == 'provider' && user_entity in ['proprietorship', 'partnership']
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: A claim by {{customer_name}} can reach your personal assets
+  tier: A
+  ranking_value: super_cap_amount
+  wording:
+    if: If {{customer_name}} brings a claim against you for a breach of confidentiality or data
+    and: and you run the business as a {{user_entity_type}}
+    then: then a successful claim can be recovered from your personal assets, up to about ₹{{super_cap_amount}}, including lost profit. A proprietorship is only a trade name for its owner, and each partner
+      is liable for all of the firm's debts (free draft cl. 7.3; Partnership Act s. 25; Ashok Transport Agency v Awadhesh Kumar, SC, 1998).
+authorities:
+  law: free draft cl. 7.2 and 7.3. Indian Partnership Act, 1932, s. 25. DPDP Act s. 8(5) and the Schedule (the fine falls on the data fiduciary), in force from May 2027.
+  reported_case: the law applies automatically. A proprietary concern is only the trade name of the proprietor (Ashok Transport Agency v Awadhesh Kumar, SC, 1998), and every partner is liable, jointly and
+    severally, for the acts of the firm (Partnership Act s. 25).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the customer must still prove its loss and that the breach caused it (Contract Act s. 73). For fraud or wilful misconduct there is no limit at all (cl. 7.3).
+fix: a cap sized to what the business can bear or insure, insurance against professional and data claims, and contracting through a company or LLP where the exposure is large.
+v2_fires_note: user_role = provider and the user's B2 is sole proprietorship or partnership firm.

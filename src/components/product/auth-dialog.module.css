@@ -1,0 +1,134 @@
+.dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 28px 28px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ambient-blue) 48%, transparent), transparent 52%), var(--card);
+  box-shadow: var(--shadow-dialog);
+}
+.dialog::backdrop { background: var(--modal-overlay); backdrop-filter: blur(12px) saturate(1.18); }
+
+.form, .providers { display: grid; min-width: 0; gap: 10px; }
+.form .header { display: flex; align-items: center; gap: 8px; }
+.header h2 { flex: 1; margin: 0; font: var(--weight-medium) clamp(25px, 5vw, 30px)/var(--line-tight) var(--serif); letter-spacing: -.035em; }
+.header h2:focus { outline: none; }
+.description { margin: 0 0 8px; color: var(--ink-2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.description strong { color: var(--ink); }
+
+.iconButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.iconButton svg { width: 18px; height: 18px; }
+.progress { display: flex; gap: 6px; margin-bottom: 12px; }
+.progress span { height: 5px; flex: 1; border-radius: 999px; background: var(--line); }
+.progress [data-step="current"] { background: var(--accent); }
+.progress [data-step="done"] { background: var(--ink); }
+
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.provider svg { width: 20px; height: 20px; flex: none; }
+.chevron { margin-inline-start: auto; color: var(--ink-2); font-size: 19px; line-height: 1; }
+.provider:hover, .secondary:hover, .iconButton:hover { border-color: var(--ink-3); background: var(--card-2); }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.divider::before, .divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+.form label { display: grid; min-width: 0; gap: 5px; font-size: 12.5px; font-weight: 750; }
+.form input, .form select { width: 100%; min-height: 48px; padding: 10px 11px; border-radius: var(--radius-sm); background: var(--card-2); font-size: 14px; font-weight: 500; }
+.form input::placeholder { color: var(--ink-2); }
+.otpCode { display: grid; gap: 6px; }
+.otpControl { position: relative; display: block; }
+.form .otpControl input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 56px; opacity: 0; cursor: text; }
+.otpSlots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.otpSlots span { display: grid; place-items: center; min-width: 0; height: 56px; border: 1.5px solid var(--line); border-radius: 13px; background: var(--card-2); color: var(--ink); font-size: 21px; font-weight: 800; }
+.otpControl:focus-within .otpSlots span[data-current] { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.resendRow { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 0 0 6px; }
+.resendRow span { display: inline-flex; align-items: center; min-height: 32px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.resendRow button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--accent); color: white; }
+.resendRow button:disabled { background: var(--card); color: var(--ink-3); opacity: .5; }
+.resendRow svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.primary, .secondary {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.primary { min-height: 50px; border-color: transparent; border-radius: var(--radius-pill); background: var(--action-bg); color: #fff; font-size: 14px; font-weight: 800; }
+.primary:hover { background: var(--action-hover); }
+.form button:disabled { opacity: .6; cursor: wait; }
+.phoneRow, .nameRow, .birthRow { display: grid; gap: 8px; }
+.phoneRow { grid-template-columns: auto minmax(0, 1fr); }
+.countryField { position: relative; display: grid; gap: 5px; font-size: 12.5px; font-weight: 750; }
+.countryPicker { position: relative; }
+.countryPicker summary { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--ink); font-size: 14.5px; font-weight: 700; list-style: none; white-space: nowrap; cursor: pointer; }
+.countryPicker summary::-webkit-details-marker { display: none; }
+.countryPicker summary span { font-size: 19px; line-height: 1; }
+.countryPicker summary svg { width: 14px; height: 14px; color: var(--ink-3); transition: transform .15s; }
+.countryPicker[open] summary svg { transform: rotate(180deg); }
+.countryMenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: min(292px, calc(100vw - 48px)); padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+.form .countryMenu input { min-height: 42px; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; }
+.countryList { display: grid; gap: 2px; max-height: 248px; overflow-y: auto; margin-top: 8px; }
+.countryList button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; text-align: left; }
+.countryList button:hover, .countryList button[aria-current] { background: var(--card-2); }
+.countryList button span:first-child { flex: none; width: 24px; font-size: 18px; text-align: center; }
+.countryList button span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.countryList button b { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.countryList p { margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 13px; text-align: center; }
+.nameRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.birthRow { grid-template-columns: minmax(0, .75fr) minmax(0, 1.35fr) minmax(0, 1fr); }
+.form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.form legend { margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 800; }
+.error { margin: 0; padding: 9px 11px; border-radius: 10px; background: var(--soft-rose); color: light-dark(#912550, #ffb6cd); font-size: 13px; font-weight: 650; }
+.securityCheck { min-width: 0; }
+.securityCheck p { margin: 0; color: var(--ink-2); font-size: 13px; }
+
+@media (max-width: 480px) {
+  .dialog { padding: 20px; border-radius: 22px; }
+  .header h2 { font-size: 22px; }
+  .nameRow { grid-template-columns: minmax(0, 1fr); }
+  .otpSlots { gap: 6px; }
+  .otpSlots span { height: 52px; font-size: 19px; }
+  .form .otpControl input { height: 52px; }
+}

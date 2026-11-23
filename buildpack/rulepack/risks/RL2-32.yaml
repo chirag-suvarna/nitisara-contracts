@@ -1,0 +1,27 @@
+id: RL2-32
+pack_version: 1.0.0
+short_name: No one has promised to cover you against third-party claims
+shown_to: customer of creative, tech or consulting work, or with the provider's staff on site.
+trigger: role == 'customer' && (category in ['software', 'agency', 'consulting', 'saas'] || onsite)
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: If {{provider_name}}'s work gets you sued, you pay
+  tier: A
+  ranking_value: cap_amount
+  wording:
+    if: If {{provider_name}}'s work infringes someone else's copyright, or its staff injure someone at your premises
+    and: and you use or publish the work without a promise from {{provider_name}} to cover such claims
+    then: then the claim is made against you, and you can recover from {{provider_name}} only your proven loss, within the ₹{{cap_amount}} limit (Contract Act ss. 73 and 124; Copyright Act s. 51).
+authorities:
+  law: Contract Act ss. 73 and 124; Copyright Act s. 51; free draft cl. 7.1 and 7.2.
+  reported_case: the law gives no indemnity unless one is promised. Contract Act s. 124 defines a contract of indemnity as a promise to save the other from loss; without that promise, recovery is damages
+    under s. 73. Copyright Act s. 51 makes whoever reproduces or publishes an infringing work an infringer, whoever created it.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: damages still follow if the provider broke clause 1.1, which requires reasonable skill and care and compliance with law.
+fix: an indemnity for IP infringement and for injury or damage caused by the provider's staff, outside the cap.
+v2_fires_note: user_role = customer, and G4 is software development, marketing or creative agency, consulting, or SaaS, or C3 is on-site.

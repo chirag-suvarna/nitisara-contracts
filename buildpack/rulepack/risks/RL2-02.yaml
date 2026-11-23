@@ -1,0 +1,28 @@
+id: RL2-02
+pack_version: 1.0.0
+short_name: Paying for the work does not make you its owner
+shown_to: customer.
+trigger: role == 'customer' && category in ['software', 'agency', 'consulting']
+variants:
+- role: customer
+  group: other_side
+  severity: Critical
+  title: You pay {{provider_name}}, but it owns what you paid for
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{provider_name}} reuses your work or sells it to your competitor
+    and: and you pay ₹{{contract_value}} without a signed transfer of ownership
+    then: then {{provider_name}} owns it. Copyright moves only by a signed written assignment, and you may only have a right to use the work (Copyright Act, ss. 17 and 19; Pine Labs v Gemalto, Del HC, 2011).
+authorities:
+  law: Copyright Act, 1957, ss. 2(o), 17 (provisos (b) and (c)), 19(1), 19(5) and 19(6).
+  reported_case: Gemalto paid Pine Labs to build fleet-card software, and Pine Labs later sued Gemalto for infringement. The Delhi High Court Division Bench (3 Aug 2011) treated Pine Labs as the first owner.
+    Because the agreement named no duration or territory, it held that the five-year and India-only defaults "would inevitably be triggered" (para 35).
+  status: interim
+  status_note: Pine Labs v Gemalto (Del HC, 2011) is an interim order.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: A court may imply a licence to use what was paid for, but a licence is not ownership and its scope is decided case by case. Pine Labs was an interim ruling, and whether the rights had expired was
+  left for trial.
+fix: a signed assignment stating the rights, duration and territory, delivered with the work.
+v2_fires_note: user_role = customer and G4 is software development, marketing or creative agency, or consulting.

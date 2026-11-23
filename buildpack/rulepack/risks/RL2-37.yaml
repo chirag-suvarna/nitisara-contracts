@@ -1,0 +1,28 @@
+id: RL2-37
+pack_version: 1.0.0
+short_name: Confidentiality ends three years after the agreement
+shown_to: both, in software, SaaS or consulting.
+trigger: category in ['software', 'saas', 'consulting']
+variants:
+- role: any
+  group: other_side
+  severity: Notable
+  title: After three years, {{other_party_name}} may be free to use your confidential information
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{other_party_name}} uses your source code, pricing, plans or customer lists after the agreement ends
+    and: and you share them believing they are protected for good
+    then: then the contractual protection ends three years later, and after that you must prove a duty of confidence in equity, which is harder and uncertain (free draft cl. 5.1; John Richard Brady v Chemical
+      Process Equipments, Del HC, 1987).
+authorities:
+  law: free draft cl. 5.1; the two cases above.
+  reported_case: Indian courts protect confidential information through contract and through the equitable duty of confidence (John Richard Brady v Chemical Process Equipments, Del HC, 1987; Zee Telefilms
+    v Sundial Communications, Bom HC, 2003).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: personal data must be protected for as long as it is held, whatever clause 5.1 says (cl. 5.2).
+fix: a longer period, or no end date, for named categories such as source code and trade secrets.
+v2_fires_note: G4 is software development, SaaS, cloud or hosting, or consulting.

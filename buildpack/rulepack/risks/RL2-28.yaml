@@ -1,0 +1,24 @@
+id: RL2-28
+pack_version: 1.0.0
+short_name: A cyber incident must be reported to CERT-In within six hours
+shown_to: the user, on their own duties
+trigger: user_entity in ['company', 'llp'] && (category in ['saas', 'it_support', 'software'] || personal_data == 'yes')
+variants:
+- role: any
+  group: own_duty
+  severity: Serious
+  title: A cyber incident must be reported within six hours
+  wording:
+    duty: If a cyber incident hits your systems or data, including through {{other_party_name}}, and you do not report it to CERT-In within six hours, then the failure is punishable with up to a year in
+      prison, a fine of up to ₹1 crore, or both (IT Act s. 70B(7); CERT-In Directions, 2022).
+authorities:
+  law: Information Technology Act, 2000, s. 70B(6) and (7); CERT-In Directions No. 20(3)/2022-CERT-In (28 Apr 2022), in force from June 2022.
+  reported_case: the directions impose this directly. The Jan Vishwas Act raised the fine under s. 70B(7) from ₹1 lakh to ₹1 crore from 30 Nov 2023.
+  status: settled
+  status_note: CERT-In Directions, 28 Apr 2022.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the duty covers the incident types listed in the directions, not every outage. From May 2027, the DPDP Act adds a separate duty to notify the Data Protection Board and each affected person of a
+  personal data breach (s. 8(6)).
+fix: a named incident contact on each side, and a notice time short enough for both of you to meet the six hours.
+v2_fires_note: the user's B2 is a company or LLP, and G4 is SaaS, IT support or software development, or H1 = yes.

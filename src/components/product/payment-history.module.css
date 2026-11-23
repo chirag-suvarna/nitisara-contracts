@@ -1,0 +1,28 @@
+.payment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 12px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 12px;
+}
+
+.payment p {
+  margin: 0;
+}
+
+.label,
+.amount {
+  font-weight: 750;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.download {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: inherit;
+  text-underline-offset: 3px;
+}

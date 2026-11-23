@@ -1,0 +1,26 @@
+id: RL2-34
+pack_version: 1.0.0
+short_name: The work can be passed to someone you never chose
+shown_to: customer of tech, creative, consulting or BPO work.
+trigger: role == 'customer' && category in ['software', 'agency', 'consulting', 'it_support', 'bpo', 'saas']
+variants:
+- role: customer
+  group: other_side
+  severity: Notable
+  title: '{{provider_name}} can hand your work to people you never chose'
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{provider_name}} passes your work and your data to sub-contractors you never approved
+    and: and you share confidential material assuming its own team will do the work
+    then: then it is allowed to, because the Contract Act lets a provider use a competent substitute unless the work is personal by nature, and this draft does not stop it (Contract Act s. 40).
+authorities:
+  law: Contract Act s. 40; DPDP Act s. 8(1) and (2); free draft cl. 9.4.
+  reported_case: the statute provides this directly (Contract Act s. 40).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the provider stays responsible to you for the work, whoever does it.
+fix: a right to approve sub-contractors, and the provider's responsibility for them in writing.
+v2_fires_note: user_role = customer, and G4 is software development, marketing or creative agency, consulting, IT support, BPO, or SaaS.

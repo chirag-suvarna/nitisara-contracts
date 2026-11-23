@@ -1,0 +1,97 @@
+# Secrets. .env.example is the only env file that belongs in git.
+.env
+.env.*
+!.env.example
+!.env.*.example
+.razorpay-secret.tmp
+
+# Next.js
+node_modules/
+.next/
+/.next-playwright-e2e/
+/.next-playwright-visual/
+/.next-playwright-e2e-*/
+/.next-playwright-visual-*/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+
+# Vercel
+.vercel/
+
+# Supabase CLI local state
+supabase/.temp/
+
+# Sentry
+.sentryclirc
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python-version
+
+# Logs and OS
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# Go build output. go.sum stays in git.
+services/go/bin/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Do not add a second skills tree. Project skills live in .agents/skills.
+.grok/
+.claude/
+*.local.md
+
+# Only skills recorded in skills-lock.json are part of this project.
+.agents/skills/*
+!.agents/skills/code-review/
+!.agents/skills/code-review/**
+!.agents/skills/deploy-to-vercel/
+!.agents/skills/deploy-to-vercel/**
+!.agents/skills/redis-best-practices/
+!.agents/skills/redis-best-practices/**
+!.agents/skills/sentry-debug-issue/
+!.agents/skills/sentry-debug-issue/**
+!.agents/skills/sentry-get-started/
+!.agents/skills/sentry-get-started/**
+!.agents/skills/sentry-instrument/
+!.agents/skills/sentry-instrument/**
+!.agents/skills/sentry-nextjs-sdk/
+!.agents/skills/sentry-nextjs-sdk/**
+!.agents/skills/sentry-sdk-setup/
+!.agents/skills/sentry-sdk-setup/**
+!.agents/skills/sentry-setup-releases/
+!.agents/skills/sentry-setup-releases/**
+!.agents/skills/upstash/
+!.agents/skills/upstash/**
+!.agents/skills/upstash-qstash-js/
+!.agents/skills/upstash-qstash-js/**
+!.agents/skills/upstash-ratelimit-js/
+!.agents/skills/upstash-ratelimit-js/**
+!.agents/skills/upstash-redis-js/
+!.agents/skills/upstash-redis-js/**
+!.agents/skills/vercel-cli/
+!.agents/skills/vercel-cli/**
+!.agents/skills/vercel-cli-with-tokens/
+!.agents/skills/vercel-cli-with-tokens/**
+!.agents/skills/vercel-composition-patterns/
+!.agents/skills/vercel-composition-patterns/**
+!.agents/skills/vercel-optimize/
+!.agents/skills/vercel-optimize/**
+!.agents/skills/vercel-react-best-practices/
+!.agents/skills/vercel-react-best-practices/**
+!.agents/skills/vercel-react-view-transitions/
+!.agents/skills/vercel-react-view-transitions/**

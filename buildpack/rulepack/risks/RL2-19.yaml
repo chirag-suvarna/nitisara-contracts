@@ -1,0 +1,29 @@
+id: RL2-19
+pack_version: 1.0.0
+short_name: Your proof lives on WhatsApp
+shown_to: both, where problems and approvals go through WhatsApp.
+trigger: chat_only
+variants:
+- role: any
+  group: other_side
+  severity: Serious
+  title: Your WhatsApp proof may not count in court
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{other_party_name}} denies a complaint, an approval or a promise
+    and: and you have it only in WhatsApp chats
+    then: then the chats cannot be read as evidence without a certificate under section 63(4) of the Bharatiya Sakshya Adhiniyam, and a notice sent on WhatsApp is not valid under clause 9.1 (Dell International
+      Services v Adeel Feroze, Del HC, 2024).
+  conduct_slot: how_followups_happen
+authorities:
+  law: Bharatiya Sakshya Adhiniyam, 2023, s. 63(4) and the Schedule. Pune Bar Association v Union of India (SC, 2026) upheld s. 63(4). Free draft cl. 9.1.
+  reported_case: Dell relied on WhatsApp chats to explain a delay in filing its defence. The Delhi High Court held that the chats "cannot be read as evidence without there being a proper certificate", and
+    Dell's late written statement stayed rejected (Dell International Services v Adeel Feroze, 2 Jul 2024). That case was decided under the older s. 65B, and the current rule adds the expert's part.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the certificate can be obtained later if the original device and data are kept. The risk is losing them, or not knowing the step exists.
+fix: fixed channels for notices, approvals and tickets, with records kept in a form you can export.
+v2_fires_note: E1 = messaging app only, or the paragraph carries the tag whatsapp or chat.

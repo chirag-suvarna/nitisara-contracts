@@ -1,0 +1,24 @@
+{"id": "GC-01", "text": "Providing 12 security guards to a residential society", "expect": "yes", "pending": false}
+{"id": "GC-02", "text": "Deploying 40 housekeeping staff and 12 guards", "expect": "yes", "pending": false}
+{"id": "GC-03", "text": "Providing CCTV installation and monitoring", "expect": "not_established", "pending": false}
+{"id": "GC-04", "text": "Providing general security consulting", "expect": "not_established", "pending": false}
+{"id": "GC-05", "text": "Providing security services without deploying guards", "expect": "no", "pending": false}
+{"id": "GC-06", "text": "Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts, with daily checklists.", "expect": "yes", "pending": false}
+{"id": "GC-07", "text": "Security services for the warehouse", "expect": "not_established", "pending": false}
+{"id": "GC-08", "text": "Housekeeping only, no guards", "expect": "no", "pending": false}
+{"id": "GC-09", "text": "No housekeeping but 12 guards at the gate", "expect": "yes", "pending": false}
+{"id": "GC-10", "text": "Facility management. Guards are not included.", "expect": "no", "pending": false}
+{"id": "GC-11", "text": "Installing guard rails and safety nets on 3 floors", "expect": "not_established", "pending": false}
+{"id": "GC-12", "text": "Supply of security personnel for night shift", "expect": "yes", "pending": false}
+{"id": "GC-13", "text": "We don't provide guards, only CCTV monitoring", "expect": "no", "pending": false}
+{"id": "GC-14", "text": "safeguarding of customer data and backups", "expect": "not_established", "pending": false}
+{"id": "GC-15", "text": "8 guards day shift and 4 guards night shift, excluding supervisors", "expect": "yes", "pending": false}
+{"id": "GC-16", "text": "Cleaning of the guard room and lobby daily", "expect": "not_established", "pending": false}
+{"id": "GC-17", "text": "2 watchmen for the building", "expect": "not_established", "pending": true}
+{"id": "GC-18", "text": "4 bouncers for weekend events", "expect": "not_established", "pending": true}
+{"id": "GC-19", "text": "Security staff and housekeeping for the office", "expect": "not_established", "pending": true}
+{"id": "GC-20", "text": "12 SECURITY GUARDS and 2 supervisors", "expect": "yes", "pending": false}
+{"id": "GC-21", "text": "Pest control, gardening, facade cleaning", "expect": "not_established", "pending": false}
+{"id": "GC-22", "text": "Manpower: 10 housekeepers, 3 electricians, security guards as required", "expect": "yes", "pending": false}
+{"id": "GC-23", "text": "Security audit and guarding plan, without guards", "expect": "no", "pending": false}
+{"id": "GC-24", "text": "lift maintenance without security personnel", "expect": "no", "pending": false}

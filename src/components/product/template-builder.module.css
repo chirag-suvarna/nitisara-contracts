@@ -1,0 +1,64 @@
+.builder h1, .builder h2, .builder h3, .builder p { margin: 0; }
+.builder > header h1 { font: var(--weight-medium) clamp(30px, 3.5vw, 40px)/var(--line-tight) var(--serif); letter-spacing: -.035em; }
+.builder > form, .library {
+  padding: clamp(16px, 3vw, 28px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  margin-top: 16px;
+}
+.controls { min-width: 0; margin: 0; padding: 0; border: 0; }
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.steps li {
+  border-bottom: 2px solid var(--line);
+  padding: 4px 0 10px;
+  color: var(--ink-2);
+  font-size: .84rem;
+}
+.steps li[aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 800; }
+.drop, .paper {
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+}
+.drop { border-style: dashed; }
+.drop small { font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
+.paper {
+  border-color: var(--paper-line);
+  background: var(--paper-bg);
+  color: #1c1c1e;
+  font: var(--text-base)/1.58 var(--serif);
+  max-height: 32rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.paper p + p { margin-top: .75em; }
+.paper mark, .question mark { color: #291407; background: #ffddbb; }
+.paper mark[data-answered="true"] { color: #153020; background: #cff0d5; }
+.question { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; min-width: 0; }
+.question legend { font-weight: 750; }
+.question p { overflow-wrap: anywhere; }
+.builder .question label:has(input[type="checkbox"]) { display: flex; align-items: center; }
+.split, .preview, .template {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.split { align-items: end; grid-template-columns: minmax(0, 1fr) max-content; }
+.preview { margin-top: 6px; align-items: start; }
+.preview h3, .template h3 { font-size: 1rem; }
+.template { padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px; align-items: center; overflow-wrap: anywhere; }
+.template > :nth-child(2) { justify-content: end; }
+.confirm { grid-column: 1 / -1; display: grid; gap: 8px; }
+@media (max-width: 660px) {
+  .split, .preview, .template { grid-template-columns: minmax(0, 1fr); }
+  .template > :nth-child(2) { justify-content: start; }
+}

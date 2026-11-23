@@ -1,0 +1,27 @@
+id: RL2-33
+pack_version: 1.0.0
+short_name: At the end, your data can be deleted rather than returned
+shown_to: customer of SaaS, IT support, BPO or software work.
+trigger: role == 'customer' && category in ['saas', 'it_support', 'bpo', 'software']
+variants:
+- role: customer
+  group: other_side
+  severity: Serious
+  title: At the end, {{provider_name}} can delete your data
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{provider_name}} deletes your records when the contract ends, or offers them back only for a fee
+    and: and you keep your business data only on its system
+    then: then nothing in this agreement makes it return the data rather than delete it, help you move, or keep the service running while you switch (free draft cl. 5.2 and 6.4).
+  conduct_slot: keeps_own_copy
+authorities:
+  law: 'free draft cl. 5.2 and 6.4. DPDP Act s. 8(7): from May 2027, you as the data fiduciary must have personal data erased when its purpose is served, and must make your processor erase it too.'
+  reported_case: this risk comes from the free draft's own wording and its disclosed omission of handover help. The Contract Act implies no duty to help with an exit.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: while the agreement runs, you can still ask for your own records.
+fix: an exit clause naming the format, the deadline and the cost of return, and a period of continued service while you move.
+v2_fires_note: user_role = customer and G4 is SaaS, cloud or hosting; IT support; BPO; or software development.

@@ -1,0 +1,77 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "conduct_slots.schema.json",
+ "type": "object",
+ "required": [
+  "slots"
+ ],
+ "properties": {
+  "slots": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "question",
+     "options",
+     "confirmed_clause",
+     "contradicted_clause",
+     "risks"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string"
+     },
+     "options": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "value",
+        "label",
+        "state"
+       ],
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "state": {
+         "enum": [
+          "confirmed",
+          "contradicted",
+          "unknown"
+         ]
+        }
+       }
+      }
+     },
+     "confirmed_clause": {
+      "type": "string",
+      "pattern": "^and, as you told us, "
+     },
+     "contradicted_clause": {
+      "type": "string",
+      "pattern": "^and (you|your|its) "
+     },
+     "contradicted_clause_status": {
+      "type": "string"
+     },
+     "risks": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^RL2-\\d{2}$"
+      }
+     }
+    }
+   }
+  }
+ }
+}

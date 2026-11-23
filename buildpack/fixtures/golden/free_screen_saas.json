@@ -1,0 +1,198 @@
+{
+ "answers": {
+  "role": "customer",
+  "user_name": "Veda Clinics Pvt Ltd",
+  "other_name": "CloudNest Technologies LLP",
+  "email": "ops@vedaclinics.in",
+  "category": "saas",
+  "service_description": "Hosted patient appointment and billing software for 6 clinics, with data backups, updates and support.",
+  "exclusions": "custom development and data migration from the old system",
+  "effective_date": "2026-12-15",
+  "initial_term_months": 24,
+  "fee_amount": 150000,
+  "fee_unit": "month",
+  "billing_frequency": "quarterly",
+  "billing_timing": "in_advance",
+  "payment_days": 30,
+  "uptime_target": "99.9",
+  "support_channels": "email_portal",
+  "termination_notice_days": 60,
+  "personal_data": "yes",
+  "user_city": "Pune",
+  "court_city": "Bengaluru",
+  "provider_msme": "yes",
+  "their_paper": "yes_arbitration",
+  "customer_type": "none",
+  "sensitive_categories": [
+   "health"
+  ],
+  "group_answer": "no"
+ },
+ "free_three": [
+  "RL2-04",
+  "RL2-05",
+  "RL2-16"
+ ],
+ "ranked": [
+  {
+   "rank": 1,
+   "id": "RL2-04",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Critical",
+   "ranking_rupees": 2500000000,
+   "title": "If CloudNest Technologies LLP leaks your data, the penalty is yours",
+   "text": "If CloudNest Technologies LLP suffers a breach of the personal data you give it, and you hand the data over on its word that it is secure, then from May 2027 you face the penalty, up to ₹250 crore, because the law makes you responsible for your vendor whatever the contract says. Your claim against CloudNest Technologies LLP stops at about ₹36,00,000 (DPDP Act s. 8(1) and (5) and Schedule; free draft cl. 7.3)."
+  },
+  {
+   "rank": 2,
+   "id": "RL2-05",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Critical",
+   "ranking_rupees": 2000000000,
+   "title": "Sensitive data in this deal can cost you crores",
+   "text": "If CloudNest Technologies LLP mishandles the health records or moves your data outside India, and you share it without checking how and where it will be held, then from May 2027 you answer for it, with penalties of up to ₹250 crore for failed security safeguards and up to ₹200 crore for breaking the rules on children's data (DPDP Act ss. 8, 9 and 16, and Schedule)."
+  },
+  {
+   "rank": 3,
+   "id": "RL2-16",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Serious",
+   "ranking_rupees": 1800000.0,
+   "title": "If CloudNest Technologies LLP's service fails, you recover at most ₹18,00,000",
+   "text": "If CloudNest Technologies LLP's service fails and your business loses sales, and you run your business on the service without a fallback, then you can recover at most about ₹18,00,000, nothing for lost profit, and no automatic fee reduction, because courts enforce signed limits as written (free draft cl. 7.1 and 7.2; Bharathi Knitting v DHL, SC, 1996)."
+  },
+  {
+   "rank": 4,
+   "id": "RL2-32",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Serious",
+   "ranking_rupees": 1800000.0,
+   "title": "If CloudNest Technologies LLP's work gets you sued, you pay",
+   "text": "If CloudNest Technologies LLP's work infringes someone else's copyright, or its staff injure someone at your premises, and you use or publish the work without a promise from CloudNest Technologies LLP to cover such claims, then the claim is made against you, and you can recover from CloudNest Technologies LLP only your proven loss, within the ₹18,00,000 limit (Contract Act ss. 73 and 124; Copyright Act s. 51)."
+  },
+  {
+   "rank": 5,
+   "id": "RL2-33",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Serious",
+   "ranking_rupees": 3600000.0,
+   "title": "At the end, CloudNest Technologies LLP can delete your data",
+   "text": "If CloudNest Technologies LLP deletes your records when the contract ends, or offers them back only for a fee, and you keep your business data only on its system, then nothing in this agreement makes it return the data rather than delete it, help you move, or keep the service running while you switch (free draft cl. 5.2 and 6.4)."
+  },
+  {
+   "rank": 6,
+   "id": "RL2-12",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 1800000.0,
+   "title": "CloudNest Technologies LLP's MSME status lets it override your contract",
+   "text": "If CloudNest Technologies LLP takes a payment dispute to the MSME Facilitation Council, and you hold back payment beyond 45 days of accepting the work, then the Council decides the case in its own forum whatever your contract says, compound interest at about 17.25% a year runs on the delay, and you must deposit 75% of any award before you can challenge it (MSMED Act ss. 15 to 19; Goodyear India v Norton Intech, SC, 2012; Gujarat State Civil Supplies v Mahakali Foods, SC, 2022)."
+  },
+  {
+   "rank": 7,
+   "id": "RL2-21",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 150000.0,
+   "title": "Any case against CloudNest Technologies LLP happens in Bengaluru",
+   "text": "If CloudNest Technologies LLP breaks the contract and you have to sue, and you agree to the courts at Bengaluru while your business is in Pune, then you must file and fight the case in Bengaluru, and the courts in your own city will turn you away (Swastik Gases v Indian Oil Corporation, SC, 2013)."
+  },
+  {
+   "rank": 8,
+   "id": "RL2-22",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 150000.0,
+   "title": "CloudNest Technologies LLP's paper lets it choose who decides your dispute",
+   "text": "If CloudNest Technologies LLP appoints its own arbitrator under its terms, and you sign its purchase order or agreement without changing the arbitration clause, then you must go to court to remove that arbitrator before your case can begin. A clause letting one side appoint alone is invalid, but undoing it costs time and money (Perkins Eastman v HSCC, SC, 2019; CORE v ECI-SPIC-SMO-MCML, SC, 2024)."
+  },
+  {
+   "rank": 9,
+   "id": "RL2-34",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 150000.0,
+   "title": "CloudNest Technologies LLP can hand your work to people you never chose",
+   "text": "If CloudNest Technologies LLP passes your work and your data to sub-contractors you never approved, and you share confidential material assuming its own team will do the work, then it is allowed to, because the Contract Act lets a provider use a competent substitute unless the work is personal by nature, and this draft does not stop it (Contract Act s. 40)."
+  },
+  {
+   "rank": 10,
+   "id": "RL2-36",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 150000.0,
+   "title": "CloudNest Technologies LLP holds the records that prove its failures",
+   "text": "If CloudNest Technologies LLP denies that it missed a service level, and you report problems informally without keeping your own record, then you must prove the miss in court, while the system logs that show it are in CloudNest Technologies LLP's hands (Bharatiya Sakshya Adhiniyam s. 104)."
+  },
+  {
+   "rank": 11,
+   "id": "RL2-37",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 150000.0,
+   "title": "After three years, CloudNest Technologies LLP may be free to use your confidential information",
+   "text": "If CloudNest Technologies LLP uses your source code, pricing, plans or customer lists after the agreement ends, and you share them believing they are protected for good, then the contractual protection ends three years later, and after that you must prove a duty of confidence in equity, which is harder and uncertain (free draft cl. 5.1; John Richard Brady v Chemical Process Equipments, Del HC, 1987)."
+  },
+  {
+   "rank": 12,
+   "id": "RL2-24",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Serious",
+   "ranking_rupees": 0,
+   "title": "Paying without deducting TDS makes the tax yours",
+   "text": "If you pay CloudNest Technologies LLP without deducting TDS, or deposit it late, then you owe that tax yourself, with interest of 1% a month for not deducting or 1.5% a month for depositing late, and 30% of the fee is disallowed as a business expense (Income-tax Act, 2025, ss. 35, 393 and 398)."
+  },
+  {
+   "rank": 13,
+   "id": "RL2-28",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Serious",
+   "ranking_rupees": 0,
+   "title": "A cyber incident must be reported within six hours",
+   "text": "If a cyber incident hits your systems or data, including through CloudNest Technologies LLP, and you do not report it to CERT-In within six hours, then the failure is punishable with up to a year in prison, a fine of up to ₹1 crore, or both (IT Act s. 70B(7); CERT-In Directions, 2022)."
+  },
+  {
+   "rank": 14,
+   "id": "RL2-26",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Notable",
+   "ranking_rupees": 0,
+   "title": "Holding an invoice for 180 days costs you the GST credit",
+   "text": "If you hold back payment of a CloudNest Technologies LLP invoice for more than 180 days, then you must reverse the GST credit you claimed on it, with interest, until you pay (CGST Act s. 16(2))."
+  },
+  {
+   "rank": 15,
+   "id": "RL2-27",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Notable",
+   "ranking_rupees": 0,
+   "title": "Late payment to an MSME supplier must be reported",
+   "text": "If you leave any payment to CloudNest Technologies LLP unpaid more than 45 days after accepting the work, then your company must report it to the Registrar of Companies in MSME Form I, and failing to file carries penalties for the company and its officers (Companies Act s. 405; MSME Form I Order, 2019)."
+  },
+  {
+   "rank": 16,
+   "id": "RL2-30",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Notable",
+   "ranking_rupees": 0,
+   "title": "A suit without mediation is thrown out",
+   "text": "If you file a suit over this agreement without first applying for mediation under section 12A of the Commercial Courts Act, then the court will reject it, and you start again months later (Patil Automation v Rakheja Engineers, SC, 2022; Dhanbad Fuels v Union of India, SC, 2025)."
+  }
+ ]
+}

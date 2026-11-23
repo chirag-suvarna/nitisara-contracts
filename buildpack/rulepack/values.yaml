@@ -1,0 +1,53 @@
+# Computed values used in risk wording and ranking.
+# Every formula is evaluated by deterministic code (never by the LLM).
+# Inputs are derived facts (see schemas/derived_facts.schema.json).
+# Display rule for every rupee value: round half up to the nearest rupee,
+# format with Indian digit grouping (12,00,000), no decimals, no "Rs".
+# The wording already carries the ₹ sign before each placeholder.
+pack_version: 1.0.0
+constants:
+  rbi_bank_rate_percent: 5.75        # RBI bank rate from 7 Oct 2026 (per Risk Library v2). Update when RBI changes it.
+  msme_rate_percent: 17.25           # 3 x bank rate, MSMED Act s. 16. Derived; recompute with the bank rate.
+  gst_rate_percent: 18
+  default_milestones_per_year: 4     # ASSUMPTION carried from the prototype; see docs/13-open-issues.md (OI-07)
+values:
+  annual_fee_value:
+    formula: "fee_unit == 'month' ? fee_amount * 12 : fee_unit == 'year' ? fee_amount : fee_amount * milestones_per_year"
+    note: milestones_per_year comes from the chat; if not settled, default_milestones_per_year.
+  monthly_fee:
+    formula: annual_fee_value / 12
+  contract_value:
+    formula: monthly_fee * initial_term_months
+  cap_amount:
+    formula: monthly_fee * 12
+    source: free draft cl. 7.2 (fees paid and payable in the 12 months before the claim)
+  super_cap_amount:
+    formula: cap_amount * 2
+    source: free draft cl. 7.3
+  notice_cost:
+    formula: monthly_fee * termination_notice_days / 30
+  walkaway_loss:
+    formula: max(0, monthly_fee * (initial_term_months - 2) - notice_cost)
+    note: the contract lost if the other side gives notice at the start of month three
+  credit_exposure:
+    formula: monthly_fee * (arrears_months + (payment_days + 7) / 30)
+    where:
+      arrears_months: "billing_timing == 'after_period' ? (billing_frequency == 'quarterly' ? 3 : 1) : 0"
+    note: unpaid exposure until the provider can suspend (payment window + 7 days' notice, cl. 4.6)
+  gst_on_fee:
+    formula: annual_fee_value * gst_rate_percent / 100
+  msme_rate:
+    formula: msme_rate_percent
+    display: plain number with two decimals, e.g. 17.25
+text_values:
+  provider_name: the provider's name as typed (pre-chat Q2 or Q3)
+  customer_name: the customer's name as typed
+  user_party_name: the user's own name as typed (Q2)
+  other_party_name: the other side's name as typed (Q3)
+  court_city: J2 court_city
+  user_city: B5 user_city
+  initial_term_months: integer, no grouping
+  termination_notice_days: integer, no grouping
+  user_entity_type: "proprietorship -> 'sole proprietorship'; partnership -> 'partnership firm'; company -> 'company'; llp -> 'limited liability partnership'; trust_society -> 'trust or society'"
+  sensitive_data_categories: "comma list of P6 answers other than 'May leave India' and 'None', joined with ' and ' before the last; if empty, 'personal data'"
+  group_role: "P8 follow-up: 'pay for the work' | 'receive or direct the work' | 'be involved' (default)"

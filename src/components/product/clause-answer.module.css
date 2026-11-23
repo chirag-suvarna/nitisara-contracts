@@ -1,0 +1,19 @@
+.label { display: grid; gap: 6px; font-size: .9rem; font-weight: 750; overflow-wrap: anywhere; }
+.choice { border: 0; padding: 0; margin: 0; min-width: 0; }
+.choice legend { padding: 0; font-size: .9rem; font-weight: 750; overflow-wrap: anywhere; }
+.options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.options label:has(input[type="radio"]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.options label input[type="radio"] { width: auto; min-height: auto; margin: 0; flex: none; }
+.options label:has(input:checked) { border-color: var(--accent); }
+.label small, .choice small { color: var(--ink-2); }

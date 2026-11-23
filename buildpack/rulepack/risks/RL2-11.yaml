@@ -1,0 +1,30 @@
+id: RL2-11
+pack_version: 1.0.0
+short_name: You may not have the MSME protections you assume
+shown_to: provider not registered on Udyam, or not sure.
+trigger: role == 'provider' && provider_msme in ['no', 'not_sure']
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: If {{customer_name}} pays late, you may have no fast way to collect
+  tier: C
+  ranking_value: credit_exposure
+  wording:
+    if: If {{customer_name}} pays months late
+    and: and you have not registered on Udyam before signing
+    then: 'then you may lose the MSME protections: payment within 45 days, compound interest at about {{msme_rate}}% a year, and recovery through the MSME Facilitation Council instead of a slow civil suit.
+      Courts have refused them for work done before registration, though the Supreme Court has referred the question to a larger bench (Silpi Industries, SC, 2021; NBCC v State of West Bengal, SC, 2025).'
+  conduct_slot: keeps_working_when_unpaid
+authorities:
+  law: MSMED Act, 2006, ss. 2(b), 15, 16, 17 and 18. RBI bank rate 5.75% from 7 Oct 2026, so the rate is 17.25%.
+  reported_case: in Silpi Industries v KSRTC (SC, 2021), the Court said a supplier must be registered on the date of the contract to claim the Act's benefits, and that none can be claimed for supplies made
+    before registration. Mahakali Foods (2022) repeated this. In NBCC (India) v State of West Bengal (SC, 10 Jan 2025), a two-judge bench took the opposite view for the Council route under s. 18, and referred
+    the question to a three-judge bench. No final ruling was found as of 6 Nov 2026, so the risk is real, and the law may still move either way.
+  status: referred
+  status_note: Silpi Industries (SC, 2021) referred to a larger bench in NBCC v State of West Bengal (SC, 2025).
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the protections apply only to micro and small enterprises, not medium ones, and only where the business meets the current investment and turnover limits.
+fix: confirming eligibility, registering before signing, and payment terms aligned with the Act.
+v2_fires_note: user_role = provider and B9 is No or Not sure.

@@ -1,0 +1,37 @@
+# Every {{placeholder}} in rulepack/sla/template.md and where its value comes from.
+# The renderer must refuse to produce a draft that leaves any of these unfilled,
+# except those marked blank_ok (rendered as a dotted line ................................).
+pack_version: 1.0.0
+placeholders:
+  provider_name: {from: "pre-chat Q2 or Q3 by role"}
+  customer_name: {from: "pre-chat Q2 or Q3 by role"}
+  provider_entity_description: {from: "entity table in docs/04-chat-spec.md; omitted with its comma when unknown"}
+  customer_entity_description: {from: "entity table; omitted with its comma when unknown"}
+  effective_date: {from: "deal slot effective_date, formatted '1 December 2026'", blank_ok: true}
+  initial_term_months: {from: "deal slot, default 12"}
+  support_channels: {from: "email_phone -> 'email and phone'; email_portal -> 'email and a ticket portal'; whatsapp_only -> 'WhatsApp'"}
+  support_hours: {from: "deal slot or category default (sla_defaults below)"}
+  service_hours: {from: "deal slot or category default"}
+  payment_days: {from: "deal slot, default 30, capped at 45 when provider_msme == yes"}
+  late_interest_percent: {from: "fixed 18 (Free intake (lean): not asked)"}
+  breach_notice_hours: {from: "4 for it_support, saas, software (and hosting); 24 otherwise"}
+  termination_notice_days: {from: "deal slot, default 60"}
+  court_city: {from: "deal slot, default user_city"}
+  provider_notice_email: {from: "user's email if user is provider", blank_ok: true}
+  customer_notice_email: {from: "user's email if user is customer", blank_ok: true}
+  stamp_duty_bearer: {from: "fixed: 'the Customer'"}
+  services_description_legal: {from: "LLM rewrite of service_description, confirmed by the user on screen"}
+  exclusions_list: {from: "deal slot exclusions"}
+  uptime_target: {from: "deal slot; row omitted when sl_uptime is false"}
+  p1_response: {from: "category default"}
+  p1_resolution: {from: "category default"}
+  p2_response: {from: "category default"}
+  p2_resolution: {from: "category default"}
+  fee_amount: {from: "deal slot, Indian grouping, no decimals"}
+  fee_unit: {from: "month -> 'month'; year -> 'year'; milestone -> 'milestone'"}
+  billing_frequency: {from: "monthly -> 'monthly'; quarterly -> 'quarterly'"}
+  billing_timing: {from: "after_period -> 'after the period'; in_advance -> 'in advance'"}
+# Category defaults for hours and response times are NOT in any source tab.
+# They are an open item (OI-03). Until the advocate fixes them, the app must ask
+# the user for p1/p2 times and hours in the chat rather than invent defaults.
+sla_defaults: null

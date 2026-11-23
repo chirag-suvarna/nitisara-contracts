@@ -1,0 +1,263 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "derived_facts.schema.json",
+ "title": "Derived facts: the only input the triggers and values may read",
+ "type": "object",
+ "required": [
+  "role",
+  "category",
+  "user_entity",
+  "annual_fee_value",
+  "billing_frequency",
+  "billing_timing",
+  "payment_days",
+  "initial_term_months",
+  "termination_notice_days",
+  "provider_msme",
+  "personal_data",
+  "sensitive_data",
+  "data_abroad",
+  "onsite",
+  "guards",
+  "subcontractors",
+  "core_activity",
+  "security_asked",
+  "group_involved",
+  "their_arbitration",
+  "provider_gst_registered",
+  "scope_short",
+  "sl_uptime",
+  "chat_only",
+  "court_home",
+  "customer_is_company",
+  "fee_model",
+  "firm_registered",
+  "monthly_fee",
+  "contract_value",
+  "cap_amount",
+  "super_cap_amount",
+  "notice_cost",
+  "walkaway_loss",
+  "credit_exposure",
+  "gst_on_fee",
+  "msme_rate"
+ ],
+ "properties": {
+  "role": {
+   "enum": [
+    "provider",
+    "customer"
+   ]
+  },
+  "category": {
+   "enum": [
+    "it_support",
+    "saas",
+    "software",
+    "bpo",
+    "facility",
+    "logistics",
+    "agency",
+    "consulting",
+    "staffing"
+   ]
+  },
+  "user_entity": {
+   "enum": [
+    "proprietorship",
+    "partnership",
+    "company",
+    "llp",
+    "trust_society"
+   ]
+  },
+  "other_entity": {
+   "enum": [
+    "proprietorship",
+    "partnership",
+    "company",
+    "llp",
+    "trust_society",
+    "unknown"
+   ]
+  },
+  "provider_entity": {
+   "enum": [
+    "proprietorship",
+    "partnership",
+    "company",
+    "llp",
+    "trust_society",
+    "unknown"
+   ]
+  },
+  "customer_entity": {
+   "enum": [
+    "proprietorship",
+    "partnership",
+    "company",
+    "llp",
+    "trust_society",
+    "unknown"
+   ]
+  },
+  "firm_registered": {
+   "enum": [
+    "yes",
+    "no",
+    "not_sure",
+    "not_asked"
+   ]
+  },
+  "fee_model": {
+   "enum": [
+    "fixed",
+    "milestones"
+   ]
+  },
+  "billing_frequency": {
+   "enum": [
+    "monthly",
+    "quarterly"
+   ]
+  },
+  "billing_timing": {
+   "enum": [
+    "after_period",
+    "in_advance"
+   ]
+  },
+  "payment_days": {
+   "type": "integer"
+  },
+  "initial_term_months": {
+   "type": "integer"
+  },
+  "termination_notice_days": {
+   "type": "integer"
+  },
+  "provider_msme": {
+   "enum": [
+    "yes",
+    "no",
+    "not_sure"
+   ]
+  },
+  "personal_data": {
+   "enum": [
+    "no",
+    "contact_only",
+    "yes"
+   ]
+  },
+  "sensitive_data": {
+   "type": "boolean"
+  },
+  "data_abroad": {
+   "type": "boolean"
+  },
+  "onsite": {
+   "type": "boolean"
+  },
+  "guards": {
+   "type": "boolean"
+  },
+  "subcontractors": {
+   "type": "boolean"
+  },
+  "core_activity": {
+   "type": "boolean"
+  },
+  "security_asked": {
+   "type": "boolean"
+  },
+  "group_involved": {
+   "type": "boolean"
+  },
+  "their_arbitration": {
+   "type": "boolean"
+  },
+  "provider_gst_registered": {
+   "type": "boolean"
+  },
+  "scope_short": {
+   "type": "boolean"
+  },
+  "sl_uptime": {
+   "type": "boolean"
+  },
+  "chat_only": {
+   "type": "boolean"
+  },
+  "court_home": {
+   "type": "boolean"
+  },
+  "customer_is_company": {
+   "type": "boolean"
+  },
+  "routes_to_review": {
+   "type": "boolean"
+  },
+  "annual_fee_value": {
+   "type": "number",
+   "minimum": 0
+  },
+  "monthly_fee": {
+   "type": "number",
+   "minimum": 0
+  },
+  "contract_value": {
+   "type": "number",
+   "minimum": 0
+  },
+  "cap_amount": {
+   "type": "number",
+   "minimum": 0
+  },
+  "super_cap_amount": {
+   "type": "number",
+   "minimum": 0
+  },
+  "notice_cost": {
+   "type": "number",
+   "minimum": 0
+  },
+  "walkaway_loss": {
+   "type": "number",
+   "minimum": 0
+  },
+  "credit_exposure": {
+   "type": "number",
+   "minimum": 0
+  },
+  "gst_on_fee": {
+   "type": "number",
+   "minimum": 0
+  },
+  "msme_rate": {
+   "type": "number",
+   "minimum": 0
+  },
+  "sensitive_list": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "group_role": {
+   "type": "string"
+  },
+  "user_city": {
+   "type": "string"
+  },
+  "court_city": {
+   "type": "string"
+  },
+  "user_state": {
+   "type": "string"
+  },
+  "breach_notice_hours": {
+   "type": "integer"
+  }
+ }
+}

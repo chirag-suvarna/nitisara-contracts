@@ -1,0 +1,139 @@
+{
+ "answers": {
+  "role": "provider",
+  "user_name": "Shree Ganesh Facility Services",
+  "other_name": "Orbit Malls Limited",
+  "email": "accounts@shreeganeshfs.in",
+  "category": "facility",
+  "service_description": "Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts, with daily checklists.",
+  "exclusions": "cleaning chemicals beyond the agreed list, pest control",
+  "effective_date": "2026-11-20",
+  "initial_term_months": 24,
+  "fee_amount": 300000,
+  "fee_unit": "month",
+  "billing_frequency": "monthly",
+  "billing_timing": "after_period",
+  "payment_days": 45,
+  "support_channels": "email_phone",
+  "termination_notice_days": 30,
+  "onsite": true,
+  "user_city": "Thane",
+  "court_city": "Thane",
+  "user_entity_answer": "partnership",
+  "firm_registered": "no",
+  "provider_msme": "yes",
+  "their_paper": "yes_no_arbitration",
+  "customer_type": "none",
+  "security_asked": true,
+  "group_answer": "no",
+  "guards": true,
+  "provider_gst_registered": true
+ },
+ "free_three": [
+  "RL2-03",
+  "RL2-01",
+  "RL2-09"
+ ],
+ "ranked": [
+  {
+   "rank": 1,
+   "id": "RL2-03",
+   "group": "other_side",
+   "tier": "A",
+   "severity": "Serious",
+   "ranking_rupees": 7200000.0,
+   "title": "A claim by Orbit Malls Limited can reach your personal assets",
+   "text": "If Orbit Malls Limited brings a claim against you for a breach of confidentiality or data, and you run the business as a partnership firm, then a successful claim can be recovered from your personal assets, up to about ₹72,00,000, including lost profit. A proprietorship is only a trade name for its owner, and each partner is liable for all of the firm's debts (free draft cl. 7.3; Partnership Act s. 25; Ashok Transport Agency v Awadhesh Kumar, SC, 1998)."
+  },
+  {
+   "rank": 2,
+   "id": "RL2-01",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Critical",
+   "ranking_rupees": 7200000.0,
+   "title": "If Orbit Malls Limited does not pay, you cannot sue",
+   "text": "If Orbit Malls Limited delays or stops payment, and you keep working because it says the money is coming, then you cannot file a suit to recover what it owes, because Shree Ganesh Facility Services is an unregistered partnership firm. Section 69(2) of the Partnership Act bars the suit, and registering later does not fix it (The Chennai Law Firm v Reyvish Associates, SC, 2025)."
+  },
+  {
+   "rank": 3,
+   "id": "RL2-09",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Critical",
+   "ranking_rupees": 7200000.0,
+   "title": "Orbit Malls Limited can cash your bank guarantee before any dispute is decided",
+   "text": "If Orbit Malls Limited invokes your bank guarantee over a complaint about your work, and you give an unconditional guarantee, as banks usually issue them, then the bank must pay on demand, and a court will stop it only for egregious fraud or irretrievable injustice (U.P. State Sugar Corporation v Sumac International, SC, 1997; Himadri Chemicals v Coal Tar Refining, SC, 2007)."
+  },
+  {
+   "rank": 4,
+   "id": "RL2-20",
+   "group": "other_side",
+   "tier": "B",
+   "severity": "Serious",
+   "ranking_rupees": 6300000.0,
+   "title": "Orbit Malls Limited can walk away in 30 days",
+   "text": "If Orbit Malls Limited ends the contract on 30 days' notice in month three, and you hire or commit people for the full 24 months, then you are paid only for the work done and the notice period, and lose about ₹63,00,000 of the contract. A court will not award more, even if the termination was wrongful (IOC v Amritsar Gas Service, SC, 1990)."
+  },
+  {
+   "rank": 5,
+   "id": "RL2-13",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Serious",
+   "ranking_rupees": 300000.0,
+   "title": "Orbit Malls Limited can get extra work from you for free",
+   "text": "If Orbit Malls Limited asks for extra work or refuses to sign off a milestone, and you do the extra work on a call or WhatsApp request without a written price, then you may not be paid for it, because clause 1.2 covers only work agreed in writing, and courts refuse separate claims where a contract already covers the work (Sports Authority of Assam v Larsen and Toubro, Gau HC, 2022; MTNL v Tata Communications, SC, 2019)."
+  },
+  {
+   "rank": 6,
+   "id": "RL2-23",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 820000.0,
+   "title": "If Orbit Malls Limited goes under, you are paid last",
+   "text": "If Orbit Malls Limited stops paying and becomes insolvent, and you keep working while invoices are overdue, then about ₹8,20,000 can be lost, the insolvency proceedings freeze your recovery, and unpaid suppliers are paid after secured lenders, workers and the government (IBC ss. 14 and 53; Mobilox Innovations v Kirusa Software, SC, 2017)."
+  },
+  {
+   "rank": 7,
+   "id": "RL2-29",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 820000.0,
+   "title": "Promises of payment can cost you the whole debt",
+   "text": "If Orbit Malls Limited keeps saying payment is coming next week, and you keep chasing on calls and WhatsApp without getting a signed acknowledgment of the amount due, then each unpaid invoice becomes unrecoverable three years after it fell due. Reminders do not extend that time (Limitation Act ss. 3, 18 and 19)."
+  },
+  {
+   "rank": 8,
+   "id": "RL2-35",
+   "group": "other_side",
+   "tier": "C",
+   "severity": "Notable",
+   "ranking_rupees": 300000.0,
+   "title": "Your costs can rise, but your fee cannot",
+   "text": "If Orbit Malls Limited refuses to raise the fee when wages, fuel or other costs go up, and you commit to 24 months at a fixed price, then you carry the whole increase, because a rise in costs does not release you from the contract (Energy Watchdog v CERC, SC, 2017; Alopi Parshad & Sons v Union of India, SC, 1960)."
+  },
+  {
+   "rank": 9,
+   "id": "RL2-07",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Serious",
+   "ranking_rupees": 0,
+   "title": "Guards without a licence are an offence",
+   "text": "If you supply security guards without a licence under the Private Security Agencies (Regulation) Act in each state where you work, then you commit an offence punishable with up to a year in prison and a fine of up to ₹25,000. If your business is not a company, your GST-registered customer pays the GST on your fees under reverse charge, so your invoice must not charge it (PSARA ss. 4 and 20)."
+  },
+  {
+   "rank": 10,
+   "id": "RL2-30",
+   "group": "own_duty",
+   "tier": null,
+   "severity": "Notable",
+   "ranking_rupees": 0,
+   "title": "A suit without mediation is thrown out",
+   "text": "If you file a suit over this agreement without first applying for mediation under section 12A of the Commercial Courts Act, then the court will reject it, and you start again months later (Patil Automation v Rakheja Engineers, SC, 2022; Dhanbad Fuels v Union of India, SC, 2025)."
+  }
+ ]
+}

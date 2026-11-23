@@ -1,0 +1,286 @@
+# Intake definition v3 (proposed for pack 1.1.0, unsigned). Replaces the v2 file.
+# What changed from v2 (decisions D-10 to D-14 of 17 Nov 2026, as adjusted in the sign-off packet):
+#   1. The opening chat message is replaced by a nine-blank paragraph. Code fills eight blanks; the model reads
+#      only the work blank and the typed exclusions.
+#   2. Every value carries a provenance: stated, proposed or open (D-10).
+#   3. The scope is marked specific or vague by tools/scope_check.py, not by character count (D-11).
+#   4. guards is set by tools/guards_detect.py from the work blank (D-12).
+#   5. P8 (group companies) and P3c (the vendor's Udyam status) move before the result when a row is free (D-13).
+#   6. Two commercial facts are asked after the result and stored only (D-14).
+#   7. O1 is gone: "where the work happens" is a paragraph blank for both roles.
+# Every yes/no value stays quoted. "ask_when" is CEL over the answers so far (variable: a).
+pack_version: 1.0.0
+
+pre_chat:   # unchanged: exactly these four, plus the privacy notice and consent
+  - id: role
+    code: G1
+    question: Are you providing the service or receiving it?
+    input: buttons
+    options: [{value: provider, label: Providing it}, {value: customer, label: Receiving it}]
+    required: true
+  - id: user_name
+    code: B1
+    question: Your business's name, exactly as on its PAN or GST certificate
+    input: text
+    helper: Use the exact legal name. A contract binds the parties it names.
+    required: true
+    max_length: 160
+  - id: other_name
+    code: B1
+    question: The other side's name, as on its PAN or GST certificate if you know it
+    input: text
+    required: true
+    max_length: 160
+  - id: email
+    question: Email to send the draft to
+    input: email
+    required: true
+    fills: [delivery_email, user_notice_email]
+
+paragraph:   # replaces the v2 opener. Fixed wording. The names are fixed text from pre_chat, never blanks.
+  wording_provider: "We are {{user_name}}, based in [user_city]. The work we do for {{other_party_name}} is [service_description]. Not included: [exclusions]. The work happens [onsite]. They pay us Rs [fee_amount] per [fee_unit], due [payment_days]. The deal runs for [initial_term_months], and either side can end it with [termination_notice_days]."
+  wording_customer: "We are {{user_name}}, based in [user_city]. The work {{other_party_name}} does for us is [service_description]. Not included: [exclusions]. The work happens [onsite]. We pay them Rs [fee_amount] per [fee_unit], due [payment_days]. The deal runs for [initial_term_months], and either side can end it with [termination_notice_days]."
+  reveal: "the whole paragraph with all nine blanks is shown from the start; blanks may be filled in any order"
+  every_blank: "an edit box comes first, with the options as chips beside it; a typed answer is always accepted and kept word for word"
+  typed_answer_rule: "Code reads a number from a typed answer to payment_days, initial_term_months and termination_notice_days (days, weeks, months, years), and maps a typed fee period to month, year or milestone (quarter and week are converted to a yearly amount). A typed place is read for whose premises it names. An answer code cannot read keeps the user's words, is marked open, and is confirmed with the user before drafting. Nothing is guessed."
+  blanks:
+    - {id: user_city, input: text_with_suggestions, question: "Which city do you work from?", not_sure: false}
+    - {id: service_description, input: long_text, question_provider: "What will you do for them?", question_customer: "What will they do for you?", helper: "Say what, how many and how often. Example: 12 posts and 4 reels a month.", not_sure: false, max_length: 600}
+    - {id: exclusions, input: text_or_chips, question: "Is anything left out of this deal?", chips: [{value: nothing_specific, label: Nothing specific}], not_sure: true, note: "PENDING D-2: how 'Nothing specific' and an open answer render in the Schedule."}
+    - {id: onsite, input: chips, question: "Where does the work happen?", options_provider: [{value: true, label: at their premises}, {value: false, label: at our own place}, {value: false, label: online}], options_customer: [{value: true, label: at our premises}, {value: false, label: at their own place}, {value: false, label: online}], not_sure: false}
+    - {id: fee_amount, input: money, question_provider: "How much do they pay you, before GST?", question_customer: "How much do you pay them, before GST?", accepts: "75000, 75k, 1.5 lakh, 2 cr", not_sure: false}
+    - {id: fee_unit, input: chips, options: [month, year, milestone], preselected: month, not_sure: false}
+    - {id: payment_days, input: chips, options: [15, 30, 45], not_sure: true, proposed_if_open: 30}
+    - {id: initial_term_months, input: chips, options: [6, 12, 24, 36], not_sure: true, proposed_if_open: 12}
+    - {id: termination_notice_days, input: chips, options: [30, 60, 90], not_sure: true, proposed_if_open: 60, preselected: null, note: "Nothing preselected: on the v2 ledger a silent 60 days was the largest cause of a wrong free three."}
+  on_not_sure: "Record the slot in open_terms with provenance open. The card shows the proposed value in the group 'Standard terms we suggest'. It becomes provenance proposed only when the user ticks that group. An open exclusions answer has no proposed value: the card shows 'Not settled yet' and the Schedule line follows decision D-2."
+  model_call: prompts/intake_card_v3.md
+  model_input: [service_description, "exclusions (only when typed)"]
+  after_model:
+    - "tools/scope_verify.py on the deliverables (unchanged from v2)"
+    - "tools/guards_detect.py on service_description only: state yes sets guards true; state no sets guards false; not_established leaves it unset"
+    - "tools/scope_check.py on the verified deliverables: sets scope_state to specific or vague"
+
+followups:   # fixed wording, no model call to phrase them
+  - slot: service_description
+    input: text
+    ask_when: "a.scope_state == 'vague'"
+    max_times: 1
+    question_source: model   # the ONLY question in the intake whose wording a model writes (decision of 17 Nov 2026)
+    model_call: prompts/clarify_question_v1.md
+    guard: "one sentence, 10 to 200 characters, exactly one question mark, none of: liab, indemn, terminat, penalt, legal, lawyer, clause, contract, risk, fee, price, pay; no markup. Checked by code."
+    fallback_code_question: "built by code from the scope check, quoting the user's own unclear words"
+    fallback_fixed: "Could you tell us a little more about exactly what will be delivered?"
+    timeout_seconds: 9
+    note: "D-11. Asked once. The answer is appended to the work blank and the card call runs again. If the scope is still vague, the flow continues and scope_state stays vague."
+  - {slot: category, question: "Which of these is closest to the work?", input: chips, ask_when: "!known('category')"}
+  - {slot: milestones_per_year, question: "How many milestones in a year?", input: number, ask_when: "a.fee_unit == 'milestone' && !known('milestones_per_year')"}
+
+deal_slots:   # source: paragraph = a blank; model = read from the work blank; card = a card row with this default; code = set by a tool
+  - {id: service_description, code: C1, required: true, source: paragraph}
+  - {id: category, code: G4, required: true, source: model, enum: [it_support, saas, software, bpo, facility, logistics, agency, consulting, staffing], note: "Shown on the card for confirmation."}
+  - {id: user_city, code: B5, required: true, source: paragraph}
+  - {id: exclusions, code: C2, source: paragraph}
+  - {id: onsite, code: C6, required: true, source: paragraph}
+  - {id: fee_amount, code: F1, required: true, source: paragraph, note: "Rupees, before GST. Clause 4.1 fixes fees as exclusive of GST."}
+  - {id: fee_unit, code: F2, required: true, source: paragraph, enum: [month, year, milestone], default: month}
+  - {id: milestones_per_year, source: followup, default: 4, note: "ASSUMPTION (OI-07)."}
+  - {id: payment_days, code: F5, source: paragraph, proposed_if_open: 30, rule: "if provider_msme == 'yes', never above 45"}
+  - {id: initial_term_months, code: C8, source: paragraph, proposed_if_open: 12}
+  - {id: termination_notice_days, code: I4, source: paragraph, proposed_if_open: 60}
+  - {id: scope_state, source: code, enum: [specific, vague], tool: tools/scope_check.py}
+  - {id: guards, source: code, tool: tools/guards_detect.py, fallback: "probe P9a after the result when not_established on a facility deal"}
+  - {id: open_terms, source: code}
+  - {id: billing_frequency, code: F4, source: card, enum: [monthly, quarterly], default: monthly}
+  - {id: billing_timing, code: F4, source: card, enum: [after_period, in_advance], default: after_period}
+  - {id: court_city, code: J2, source: card, default: "user_city"}
+  - {id: support_channels, code: E1, source: card, enum: [email_phone, email_portal, whatsapp_only], default: email_phone}
+  - {id: uptime_target, code: D2, source: card, show_when: "a.category in ['saas', 'it_support', 'software']", enum: [none, '99', '99.5', '99.9'], default: none}
+  - {id: effective_date, code: C8, source: card, default: "dotted blank", collapsed: true}
+  - {id: support_hours, code: E2, source: card, default: null, note: "PENDING D-1 (OI-03). Until category defaults are set, this row needs one tap."}
+  - {id: service_hours, code: C5, source: card, default: null, note: "PENDING D-1 (OI-03). Same."}
+  - {id: response_times, code: D3, source: card, default: null, note: "PENDING D-1 (OI-03). One tap picks a preset for all four times."}
+  - {id: completion_acceptance_criteria, source: after_result, note: "D-14. Stored only."}
+  - {id: third_party_cost_allocation, source: after_result, note: "D-14. Stored only."}
+
+probes:   # one-tap questions with fixed wording.
+  # stage: quick_taps   = one screen of chip rows before the card. At most max_quick_taps rows, in priority order.
+  #                       Rows marked required are never dropped. Others that do not fit move to after_result.
+  #        card         = a line on the confirmation card; the tick confirms it.
+  #        after_result = optional "sharpen your list" step on the free screen.
+  # A probe is skipped when its slot is already known from the user's own words.
+  - id: P1
+    stage: quick_taps
+    required: true
+    priority: 1
+    fills: user_entity_answer
+    question: Is your business a partnership firm, or one you own yourself?
+    ask_when: "!has_company_word(a.user_name)"
+    options: [{value: partnership, label: Partnership firm}, {value: proprietorship, label: I own it myself}, {value: company, label: Company or LLP}, {value: trust_society, label: Trust or society}]
+    why_now: "Sets the party description in the draft. Unasked, the draft would call a partnership a sole proprietorship."
+  - id: P2
+    stage: quick_taps
+    required: true
+    priority: 2
+    inline_after: P1
+    fills: firm_registered
+    question: Is the firm registered with the Registrar of Firms?
+    ask_when: "a.user_entity_answer == 'partnership'"
+    options: [{value: 'yes', label: Registered}, {value: 'no', label: Not registered}, {value: not_sure, label: Not sure}]
+    why_now: "Unasked, RL2-01 would tell a registered firm it cannot sue."
+  - id: P3
+    stage: quick_taps
+    required: true
+    priority: 3
+    fills: provider_msme
+    question_provider: Are you registered on Udyam as a micro or small enterprise?
+    ask_when: "a.role == 'provider'"
+    options: [{value: 'yes', label: "Yes"}, {value: 'no', label: "No"}, {value: not_sure, label: Not sure}]
+    why_now: "Chooses the branch of clause 4.4 and the 45-day cap on payment days."
+  - id: D1
+    stage: quick_taps
+    priority: 5
+    multi: true
+    fills: [personal_data, sensitive_categories]
+    question_provider: Will you handle any of these for {{other_party_name}}?
+    question_customer: Will {{other_party_name}} handle any of these for you?
+    ask_when: "a.category in ['it_support', 'saas', 'software', 'bpo', 'staffing', 'consulting', 'agency']"
+    options:
+      - {value: none, label: None of these, exclusive: true}
+      - {value: contact_only, label: Only business contact details, exclusive: true}
+      - {value: personal, label: "Personal details of customers, staff or users"}
+      - {value: bank_card, label: Bank or card details}
+      - {value: health, label: Health records}
+      - {value: biometrics, label: Biometrics}
+      - {value: passwords, label: Passwords}
+      - {value: children, label: "Children's data"}
+      - {value: abroad, label: Data may leave India}
+    fills_rule: "none -> personal_data 'no'. contact_only -> 'contact_only'. Any other pick -> personal_data 'yes' and sensitive_categories = the picks other than personal (['none'] if only personal was picked)."
+    note: "Merges deal slot personal_data and probe P6 into one screen."
+  - id: P9c
+    stage: quick_taps
+    priority: 6
+    fills: core_activity
+    question: Is this work core to your own business?
+    ask_when: "a.role == 'customer' && a.category in ['staffing', 'bpo']"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P9b
+    stage: quick_taps
+    priority: 4
+    fills: subcontractors
+    question: Will you use freelancers or sub-contractors for any main part of the work?
+    ask_when: "a.role == 'provider' && a.category in ['software', 'agency', 'consulting']"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P7
+    stage: quick_taps
+    priority: 7
+    fills: security_asked
+    question: Has the customer asked for a deposit or bank guarantee?
+    ask_when: "a.role == 'provider'"
+    options: [{value: false, label: "No"}, {value: true, label: "Yes"}]
+    note: "PENDING D-4 (v4 draft): split Yes into 'Bank guarantee' and 'Cash deposit', same single tap."
+  - id: P5
+    stage: card
+    fills: customer_type
+    card_line: "The customer is not a bank or NBFC, insurer, SEBI-registered entity, telecom, government body or PSU, a business outside India, or an individual consumer."
+    card_action: "It is one of these"
+    question: Is the customer any of these?
+    ask_when: "true"
+    escalate_when: "name_suggests_regulated(a) || known('customer_type')"   # then ask as chips before the card
+    options: [{value: none, label: None of these}, {value: bank_nbfc, label: Bank or NBFC}, {value: insurer, label: Insurer}, {value: sebi, label: SEBI-registered}, {value: telecom, label: Telecom}, {value: government, label: Government or PSU}, {value: abroad, label: Outside India}, {value: consumer, label: An individual consumer}]
+    effect: "any answer but none routes the user to paid review (docs/04 section 3)"
+  - id: P8
+    stage: quick_taps
+    priority: 6.5
+    fills: group_answer
+    note: "v3: moved before the result. On the v2 ledger, deferring it was the largest cause of a changed free three."
+    question: Will any other company in either group pay for, receive or direct the work?
+    ask_when: "has_company_word(a.user_name) || has_company_word(a.other_name) || a.user_entity_answer == 'company'"
+    options: [{value: 'no', label: "No"}, {value: pay, label: "Yes, it will pay"}, {value: receive_direct, label: "Yes, it will receive or direct it"}]
+  - id: P3c
+    stage: quick_taps
+    priority: 6.6
+    fills: provider_msme
+    question_customer: Do you know whether {{other_party_name}} is registered under Udyam as a micro or small enterprise?
+    helper: Choose No only if you know they are not registered. Otherwise choose Not sure.
+    ask_when: "a.role == 'customer'"
+    options: [{value: 'yes', label: "Yes, they are registered"}, {value: 'no', label: "No, they are not registered"}, {value: not_sure, label: "Not sure / they have not told us"}]
+    note: "v3 (D-13): moved before the result. not_sure is the engine default and takes the neutral branch of clause 4.4."
+  - id: P9a
+    stage: after_result
+    fills: guards
+    question: Will the service include security guards?
+    ask_when: "a.category == 'facility' && !known('guards')"
+    options: [{value: true, label: "Yes"}, {value: false, label: "No"}]
+  - id: P4
+    stage: after_result
+    fills: their_paper
+    question: Has the other side sent its own terms, a purchase order or a master agreement?
+    ask_when: "true"
+    options: [{value: 'no', label: "No"}, {value: yes_arbitration, label: "Yes, with arbitration"}, {value: yes_no_arbitration, label: "Yes, no arbitration"}, {value: not_sure, label: Not sure}]
+  - id: P10
+    stage: after_result
+    fills: provider_gst_registered
+    question: Are you registered for GST?
+    ask_when: "a.role == 'provider' && annual_fee_value(a) >= 1500000"
+    options: [{value: true, label: Registered}, {value: false, label: Not registered}]
+
+  - id: C1
+    stage: after_result
+    fills: completion_acceptance_criteria
+    question: What needs to happen for the work to count as completed?
+    ask_when: "a.fee_unit == 'milestone' || a.category in ['software', 'agency', 'consulting']"
+    options: [{value: written_approval, label: They approve it in writing}, {value: on_delivery, label: When it is delivered}, {value: go_live, label: When it goes live}, {value: not_discussed, label: Not discussed}]
+    note: "D-14. Stored for the reviewing advocate. No clause or risk reads it."
+  - id: C2
+    stage: after_result
+    fills: third_party_cost_allocation
+    question: "Are outside costs such as ad spend, travel, software licences or materials included in the fee?"
+    ask_when: "a.category in ['agency', 'logistics', 'software', 'consulting', 'facility']"
+    options: [{value: included, label: Included in the fee}, {value: billed_extra, label: Charged separately}, {value: not_discussed, label: Not discussed}]
+    note: "D-14. Stored for the reviewing advocate. No clause or risk reads it."
+
+quick_taps:
+  max_rows: 4
+  order: "required rows first, then by priority; a row that does not fit moves to after_result"
+  heading: "A few quick taps"
+
+card:   # one confirmation card
+  parts:
+    - schedule_part_a: "numbered list rendered by code from the verified deliverables; each line shows the user's own words beside it"
+    - terms_you_stated: "every paragraph slot with provenance stated; tap a row to change it"
+    - standard_terms_we_suggest: "every slot with provenance open that has a proposed value, plus the card-default rows; each shows the proposed value with its chips; one tick accepts the group: 'I accept these standard terms for now'"
+    - not_settled: "open slots with no proposed value (exclusions); shown as 'Not settled yet'"
+    - declaration: "probe P5 card_line"
+  approve: "one tick for the scope and stated terms; a second tick for the standard terms group; then the delivery block below"
+  provenance_rule: "A proposed value is never shown or stored as stated. The draft marks each proposed term and each open term."
+  change: "the user types a change in plain language; one model call (prompts/intake_card_v3.md, edit mode) returns the changed card; code verifies it again"
+  verifier: tools/scope_verify.py
+  on_verifier_reject: "retry the model call once; if it fails again, show the user's own words as Part A, lightly cleaned by code"
+
+delivery:   # decision of 17 Nov 2026: asked on the card, before the result
+  heading: "Where should we send your Basic Contract?"
+  fields:
+    - {id: delivery_email, input: email, required: true, prefilled_from: email}
+    - {id: delivery_whatsapp, input: indian_mobile, required: true, rule: "strip spaces, hyphens and a leading plus; drop 91 only from a 12-digit number and 0 only from an 11-digit number; then 10 digits starting 6 to 9"}
+  button: "Approve and send me the Basic Contract"
+  enabled_when: "both ticks are set and both fields are valid"
+  then: "send the Basic Contract to both, then show the risk list"
+  consent_line: "PENDING ADVOCATE WORDING. Consent to be contacted on WhatsApp and the privacy notice line."
+
+result:
+  open_terms_line: "PENDING ADVOCATE WORDING. One fixed sentence shown under the free three when open_terms is not empty. It is not a ranked risk."
+
+after_result:   # optional step on the free screen, offered once, never required
+  heading: "Three taps to make your list sharper"
+  max_questions: 3
+  includes: [probes with stage after_result, quick_taps rows that did not fit, conduct questions]
+  order: "probes first in the order above, then conduct questions by the rank of the highest fired risk each tailors"
+  closes_when: "the user has placed any order on this result"
+  build_note: "PENDING D-5. Answers here need a new result that supersedes the first (result.session_id is unique today). Until that exists, show this step as a collapsed, optional section under the card."
+
+conduct_questions:
+  source: conduct_slots.yaml
+  stage: after_result
+  ask_only_for_fired_risks: true
+  skip_if_already_known: "settled from the user's own words by the after-result model call; never extracted before the result"

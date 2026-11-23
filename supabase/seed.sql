@@ -1,0 +1,1 @@
+-- Local seed for `supabase db reset`. Do not put production data here.

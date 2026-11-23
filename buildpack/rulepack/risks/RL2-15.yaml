@@ -1,0 +1,27 @@
+id: RL2-15
+pack_version: 1.0.0
+short_name: Your freelancers own the parts they create
+shown_to: provider using freelancers in creative or tech work.
+trigger: role == 'provider' && subcontractors && category in ['software', 'agency', 'consulting']
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: Your freelancers own what you are selling to {{customer_name}}
+  tier: B
+  ranking_value: contract_value
+  wording:
+    if: If {{customer_name}} demands proof that it owns the work, or a freelancer you used claims it
+    and: and you used freelancers without written copyright assignments
+    then: then each freelancer owns the part they made, and you cannot pass to {{customer_name}} rights you never received (Copyright Act ss. 17 and 19(1); Shakti Sagar v The Delhi Law House, Del HC, 2026).
+authorities:
+  law: Copyright Act ss. 17 (proviso (c) covers employees only) and 19(1).
+  reported_case: in Shakti Sagar v The Delhi Law House (Delhi HC, 7 Oct 2026), an injunction was refused because the claimant could not show written assignments from the original authors. Reported by Prime
+    Legal; the summary is secondary.
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: where a freelancer is in substance an employee under a contract of service, proviso (c) can apply. This depends on the facts.
+fix: written assignments from every contributor before delivery.
+v2_fires_note: user_role = provider, C7 = yes (or the paragraph carries the tag freelancer), and G4 is software development, marketing or creative agency, or consulting.

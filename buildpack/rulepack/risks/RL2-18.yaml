@@ -1,0 +1,28 @@
+id: RL2-18
+pack_version: 1.0.0
+short_name: Your customer can hire your people
+shown_to: provider placing people on the work.
+trigger: role == 'provider' && category in ['software', 'it_support', 'bpo', 'staffing', 'consulting'] && (onsite || initial_term_months >= 6)
+variants:
+- role: provider
+  group: other_side
+  severity: Serious
+  title: '{{customer_name}} can hire away your people'
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{customer_name}} offers jobs to the people you put on this work
+    and: and you place your best people on its premises or projects for months
+    then: then they can leave you and join {{customer_name}} the day their notice ends, and a court will not stop them (Varun Tyagi v Daffodil Software, Del HC, 2025; Contract Act s. 27).
+  conduct_slot: key_people_on_site
+authorities:
+  law: Contract Act s. 27. Wipro v Beckman Coulter International (Del HC), upholding a non-solicitation clause in a commercial agreement.
+  reported_case: Daffodil Software placed an engineer on the POSHAN Tracker project owned by its client, Digital India Corporation. The day after his notice period ended, he joined DIC. The Delhi High Court
+    set aside the injunction against him (Varun Tyagi v Daffodil Software, 25 Jun 2025).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: the commercial clause does not bind the employee, and its enforceability turns on how narrowly it is drawn.
+fix: a non-solicitation covenant from the customer, with an agreed fee if it hires your staff.
+v2_fires_note: user_role = provider, G4 is software development, IT support, BPO, staffing or consulting, and C3 is on-site or initial_term_months is 6 or more.

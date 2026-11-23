@@ -1,0 +1,29 @@
+id: RL2-22
+pack_version: 1.0.0
+short_name: Arbitration terms in the other side's paper
+shown_to: both, where the other side's terms contain an arbitration clause.
+trigger: their_arbitration
+variants:
+- role: any
+  group: other_side
+  severity: Serious
+  title: '{{other_party_name}}''s paper lets it choose who decides your dispute'
+  tier: C
+  ranking_value: monthly_fee
+  wording:
+    if: If {{other_party_name}} appoints its own arbitrator under its terms
+    and: and you sign its purchase order or agreement without changing the arbitration clause
+    then: then you must go to court to remove that arbitrator before your case can begin. A clause letting one side appoint alone is invalid, but undoing it costs time and money (Perkins Eastman v HSCC,
+      SC, 2019; CORE v ECI-SPIC-SMO-MCML, SC, 2024).
+authorities:
+  law: Perkins Eastman (above). CORE v ECI-SPIC-SMO-MCML (JV) (Constitution Bench, 8 Nov 2024), on panels curated by one side. Jagdish Chander v Ramesh Chander (SC, 2007), on 'may'. BGS SGS Soma JV v NHPC
+    (SC, 2019), on seat and venue. A registered micro or small supplier can bypass the clause through MSMED s. 18 (Mahakali Foods).
+  reported_case: HSCC's own officer appointed a sole arbitrator under HSCC's clause. Perkins Eastman had to apply to the Supreme Court, which annulled the appointment and appointed an arbitrator itself
+    (Perkins Eastman v HSCC, 26 Nov 2019).
+  status: settled
+  status_note: No known reference, appeal or commencement issue at the v2 check.
+  verified_on: '2026-11-06'
+  verified_by: drafted and checked by Claude against bare acts and reports; advocate sign-off pending
+limits: CORE addressed public-private contracts, and its reach into purely private contracts is argued.
+fix: reviewing the clause, and choosing institutional rules, a seat and a fast-track option.
+v2_fires_note: the master agreement or purchase order has an arbitration clause*, or the paragraph carries the tag arbitration.
