@@ -1,0 +1,113 @@
+.stage {
+  --count: 6;
+  position: relative;
+  width: min(460px, 100%);
+  height: 440px;
+  pointer-events: auto;
+}
+
+.card {
+  --spine: 0;
+  position: absolute;
+  top: 36px;
+  left: calc(var(--spine) * 20px);
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  width: min(268px, 68%);
+  font: inherit;
+  height: 332px;
+  margin: 0;
+  padding: 22px 20px 18px 22px;
+  border: 0;
+  border-radius: 1.35rem;
+  background: #f6f1e8;
+  color: #1a2030;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 16px 36px rgba(8, 12, 24, .18);
+  z-index: 1;
+  clip-path: inset(0 calc(100% - 16px) 0 0 round 1rem);
+  transition: left 680ms cubic-bezier(.22, 1, .36, 1), box-shadow 680ms cubic-bezier(.22, 1, .36, 1), clip-path 680ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.card[data-active="true"] {
+  left: calc((var(--count) - 1) * 20px + 10px);
+  z-index: 8;
+  clip-path: inset(0 0 0 0 round 1.35rem);
+  box-shadow: 0 28px 70px rgba(8, 12, 24, .34);
+}
+
+.card:hover,
+.card:focus-visible {
+  z-index: 7;
+  outline: none;
+}
+
+.card[data-active="true"]:hover,
+.card[data-active="true"]:focus-visible {
+  z-index: 9;
+}
+
+.card img { width: 28px; height: 28px; border-radius: 8px; }
+.card strong { font: 550 1.35rem/1.05 var(--serif); letter-spacing: -.03em; }
+.card p {
+  margin: 0;
+  overflow: hidden;
+  color: #2a3344;
+  font: 400 .92rem/1.4 var(--serif);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+}
+.card strong::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 2px;
+  margin-bottom: 10px;
+  background: #8d3b4a;
+}
+
+.meter {
+  position: absolute;
+  right: 18%;
+  bottom: 18px;
+  left: 8%;
+  height: 2px;
+  overflow: hidden;
+  background: rgba(246, 241, 232, .28);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: #c6a36a;
+  transform-origin: left center;
+  animation: meter 5.2s linear;
+}
+
+@keyframes meter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (max-width: 860px) {
+  .stage { width: 100%; max-width: 420px; height: 300px; margin-inline: auto; overflow: hidden; }
+  .card {
+    top: 16px;
+    left: calc(var(--spine) * 14px);
+    width: min(210px, 70%);
+    height: 248px;
+    padding: 16px 14px 14px 18px;
+    clip-path: inset(0 calc(100% - 12px) 0 0 round 1rem);
+  }
+  .card[data-active="true"] { left: calc((var(--count) - 1) * 14px + 8px); }
+  .card strong { font-size: 1.12rem; }
+  .card p { font-size: .82rem; -webkit-line-clamp: 5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .meter { display: none; }
+}

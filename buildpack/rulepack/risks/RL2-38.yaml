@@ -1,5 +1,5 @@
 id: RL2-38
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Borrowed images, fonts, music or code can make both of you infringers
 shown_to: customer, in agency or software work. (The provider's version is under own duties.)
 trigger: category in ['agency', 'software']

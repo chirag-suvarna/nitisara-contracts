@@ -15,6 +15,7 @@
   "billing_timing": "in_advance",
   "payment_days": 30,
   "uptime_target": "99.9",
+  "service_location": "remote",
   "support_channels": "email_portal",
   "termination_notice_days": 60,
   "personal_data": "yes",

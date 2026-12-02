@@ -1,5 +1,5 @@
 id: RL2-09
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: A bank guarantee can be cashed before any dispute is decided
 shown_to: provider asked for a guarantee or deposit.
 trigger: role == 'provider' && security_asked

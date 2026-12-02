@@ -1,5 +1,5 @@
 id: RL2-07
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Security guards need a licence, and the GST may be yours
 shown_to: customer, in a facility deal with security guards. (The provider's version is under own duties.)
 trigger: category == 'facility' && guards

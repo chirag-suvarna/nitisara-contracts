@@ -1,5 +1,5 @@
 id: RL2-04
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: You stay responsible for your vendor's handling of personal data
 shown_to: customer sharing personal data.
 trigger: role == 'customer' && personal_data == 'yes'

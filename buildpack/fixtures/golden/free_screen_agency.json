@@ -14,6 +14,7 @@
   "billing_frequency": "monthly",
   "billing_timing": "after_period",
   "payment_days": 30,
+  "service_location": "remote",
   "support_channels": "whatsapp_only",
   "termination_notice_days": 30,
   "personal_data": "contact_only",

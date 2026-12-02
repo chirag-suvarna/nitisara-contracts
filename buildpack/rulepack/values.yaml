@@ -1,19 +1,18 @@
 # Computed values used in risk wording and ranking.
 # Every formula is evaluated by deterministic code (never by the LLM).
 # Inputs are derived facts (see schemas/derived_facts.schema.json).
-# Display rule for every rupee value: round half up to the nearest rupee,
+# Display rule for computed risk values: round half up to the nearest rupee,
 # format with Indian digit grouping (12,00,000), no decimals, no "Rs".
 # The wording already carries the ₹ sign before each placeholder.
-pack_version: 1.0.0
+pack_version: 2.1.0
 constants:
   rbi_bank_rate_percent: 5.75        # RBI bank rate from 7 Oct 2026 (per Risk Library v2). Update when RBI changes it.
   msme_rate_percent: 17.25           # 3 x bank rate, MSMED Act s. 16. Derived; recompute with the bank rate.
   gst_rate_percent: 18
-  default_milestones_per_year: 4     # ASSUMPTION carried from the prototype; see docs/13-open-issues.md (OI-07)
 values:
   annual_fee_value:
     formula: "fee_unit == 'month' ? fee_amount * 12 : fee_unit == 'year' ? fee_amount : fee_amount * milestones_per_year"
-    note: milestones_per_year comes from the chat; if not settled, default_milestones_per_year.
+    note: milestone fees require an explicit expected annual count from 1 to 52.
   monthly_fee:
     formula: annual_fee_value / 12
   contract_value:
@@ -32,8 +31,8 @@ values:
   credit_exposure:
     formula: monthly_fee * (arrears_months + (payment_days + 7) / 30)
     where:
-      arrears_months: "billing_timing == 'after_period' ? (billing_frequency == 'quarterly' ? 3 : 1) : 0"
-    note: unpaid exposure until the provider can suspend (payment window + 7 days' notice, cl. 4.6)
+      arrears_months: "billing_timing != 'after_period' ? 0 : max(billing_frequency == 'quarterly' ? 3 : 1, fee_model == 'milestones' ? 12 / milestones_per_year : 0)"
+    note: After-period exposure uses the longer of the invoice cadence and average interval between milestone fees. It also includes the payment window and 7 days' notice (cl. 4.6).
   gst_on_fee:
     formula: annual_fee_value * gst_rate_percent / 100
   msme_rate:

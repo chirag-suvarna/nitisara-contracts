@@ -4,8 +4,10 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  DEFAULT_SLA_RULE_PACK,
   deriveSlaFacts,
   evaluateSlaEngine,
+  isSlaRulePack,
   readSlaEngineAnswers,
   SLA_RISK_COUNT,
   slaInr,
@@ -46,6 +48,73 @@ test("the v3 RL2-13 scope-state change is explicit and off by default", () => {
   assert.ok(!v3.ranked.some((risk) => risk.id === "RL2-13"));
   assert.deepEqual(v3.free_three, legacy.free_three);
   assert.equal(deriveSlaFacts(answers).scope_short, true);
+});
+
+test("a city selected with region and country keeps the Indian state inference", () => {
+  const answers = { ...golden("agency").answers, user_city: "Pune, Maharashtra, India" };
+  assert.equal(deriveSlaFacts(answers).user_state, "Maharashtra");
+});
+
+test("service location from the reference intake drives onsite risk facts", () => {
+  const answers = golden("agency").answers;
+  assert.equal(evaluateSlaEngine({ ...answers, service_location: "hybrid" })?.facts.onsite, true);
+  assert.equal(evaluateSlaEngine({ ...answers, service_location: "remote" })?.facts.onsite, false);
+  assert.equal(evaluateSlaEngine({ ...answers, service_location: "warehouse" } as unknown as SlaEngineAnswers), null);
+});
+
+test("milestone annual values require an explicit integer count from 1 to 52", () => {
+  const base = golden("agency").answers;
+  const milestone = { ...base, fee_unit: "milestone" as const, milestones_per_year: 3 };
+  const result = evaluateSlaEngine(milestone);
+  assert.ok(result);
+  assert.equal(result.facts.annual_fee_value, base.fee_amount * 3);
+  assert.equal(evaluateSlaEngine({ ...milestone, milestones_per_year: undefined }), null);
+  assert.equal(evaluateSlaEngine({ ...milestone, milestones_per_year: 0 }), null);
+  assert.equal(evaluateSlaEngine({ ...milestone, milestones_per_year: 53 }), null);
+  assert.throws(() => deriveSlaFacts({ ...milestone, milestones_per_year: undefined }), /milestones_per_year/);
+});
+
+test("credit exposure follows invoice cadence and uses annual count for per-milestone billing", () => {
+  const base = golden("agency").answers;
+  const milestone = {
+    ...base,
+    fee_amount: 10_000,
+    fee_unit: "milestone" as const,
+    milestones_per_year: 3,
+    payment_days: 30,
+  };
+  const quarterly = evaluateSlaEngine({
+    ...milestone,
+    billing_frequency: "quarterly" as const,
+    billing_timing: "after_period" as const,
+  });
+  assert.ok(quarterly);
+  assert.equal(quarterly.facts.monthly_fee, 2_500);
+  assert.equal(quarterly.facts.credit_exposure, 2_500 * (3 + 37 / 30));
+
+  const monthly = evaluateSlaEngine({
+    ...milestone,
+    billing_frequency: "monthly" as const,
+    billing_timing: "after_period" as const,
+  });
+  assert.ok(monthly);
+  assert.equal(monthly.facts.credit_exposure, 2_500 * (1 + 37 / 30));
+
+  const perMilestone = evaluateSlaEngine({
+    ...milestone,
+    billing_frequency: "monthly" as const,
+    billing_timing: "on_milestone" as const,
+  });
+  assert.ok(perMilestone);
+  assert.equal(perMilestone.facts.credit_exposure, 2_500 * (4 + 37 / 30));
+});
+
+test("rule packs tolerate the legacy milestone default field without using it", () => {
+  assert.equal(Object.hasOwn(DEFAULT_SLA_RULE_PACK.constants, "default_milestones_per_year"), false);
+  assert.equal(isSlaRulePack({
+    ...DEFAULT_SLA_RULE_PACK,
+    constants: { ...DEFAULT_SLA_RULE_PACK.constants, default_milestones_per_year: 4 },
+  }), true);
 });
 
 test("conduct answers change only slot state and authored wording", () => {

@@ -152,16 +152,16 @@ function eligible(id: QuickTapId, context: QuickTapContext): boolean {
 function question(id: QuickTapId, context: QuickTapContext): string {
   const otherName = context.otherName.trim() || "the other side";
   switch (id) {
-    case "P1": return "Is your business a partnership firm, or one you own yourself?";
+    case "P1": return "How is your business set up?";
     case "P2": return "Is the firm registered with the Registrar of Firms?";
-    case "P3": return "Are you registered on Udyam as a micro or small enterprise?";
+    case "P3": return "Are you registered on Udyam as a micro or small business?";
     case "P9b": return "Will you use freelancers or sub-contractors for any main part of the work?";
     case "D1": return context.role === "provider"
       ? `Will you handle any of these for ${otherName}?`
       : `Will ${otherName} handle any of these for you?`;
     case "P9c": return "Is this work core to your own business?";
     case "P8": return "Will any other company in either group pay for, receive or direct the work?";
-    case "P3c": return `Do you know whether ${otherName} is registered under Udyam as a micro or small enterprise?`;
+    case "P3c": return `Do you know whether ${otherName} is registered on Udyam as a micro or small business?`;
     case "P7": return "Has the customer asked for a deposit or bank guarantee?";
   }
 }

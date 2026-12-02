@@ -1,12 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { templateById } from "@/lib/contracts/catalog";
 import type { PublicContract } from "@/lib/contracts/records";
 import type { ContractTemplate } from "@/lib/contracts/types";
-import { ownerReview, reviewBadge } from "@/lib/contracts/review";
+import { ownerReview } from "@/lib/contracts/review";
 import { documentForSavedContract } from "@/lib/contracts/saved-input";
+import { filterDoneContracts, filterReviewContracts, type DoneSort, type ReviewFilter, type ReviewSort } from "./library-filters";
 import { apiJson } from "./client-api";
 import { ContractThumbnail } from "./contract-thumbnail";
 import { DocumentPreview, RiskNotes } from "./document-preview";
@@ -14,17 +15,18 @@ import { downloadGenerated } from "./files";
 import { Icon } from "./icons";
 import { when } from "./review-date";
 import { closeMenu } from "./shell-effects";
+import { EditorLoadingSkeleton, ReviewLoadingSkeleton } from "./workspace-skeletons";
 import { useModal } from "./use-dialog";
 import catalogue from "./templates-view.module.css";
 import styles from "./library-views.module.css";
 
 const AdvisorEditor = dynamic(() => import("./advisor-editor").then((module) => module.AdvisorEditor), {
-  loading: () => <p role="status">Opening document editor…</p>,
+  loading: () => <EditorLoadingSkeleton label="Opening the document editor" />,
 });
 type Version = "original" | "reviewed";
 const parties = (contract: PublicContract) => (contract.pa || "Party A") + " ↔ " + (contract.pb || "Party B");
 
-function Download({ contract, version = "original", menu = false, generatorStyle = false }: { contract: PublicContract; version?: Version; menu?: boolean; generatorStyle?: boolean }) {
+function Download({ contract, version = "original", menu = false, generatorStyle = false, compact = false }: { contract: PublicContract; version?: Version; menu?: boolean; generatorStyle?: boolean; compact?: boolean }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,10 +40,12 @@ function Download({ contract, version = "original", menu = false, generatorStyle
   }
   return (
     <div className={menu ? styles.menuWrap : undefined}>
-      {menu && <button className={generatorStyle ? "btn " + styles.generatorDownload : styles.dark} type="button" popoverTarget={id} data-menu-button disabled={busy} aria-label={`Download ${version} version`}>
-        <Icon name="download" />Download {generatorStyle ? <Icon name="chevron" /> : <span aria-hidden="true">⌄</span>}
+      {menu && <button className={compact ? `${styles.iconButton} ${styles.iconPrimary}` : generatorStyle ? "btn " + styles.generatorDownload : styles.dark}
+        type="button" popoverTarget={id} data-menu-button disabled={busy}
+        aria-label={compact ? `Download ${contract.title}` : `Download ${version} version`} title={compact ? "Download" : undefined}>
+        <Icon name="download" />{compact ? null : <>Download {generatorStyle ? <Icon name="chevron" /> : <span aria-hidden="true">⌄</span>}</>}
       </button>}
-      <div className={menu ? "menu " + styles.menu : styles.formats} id={menu ? id : undefined} popover={menu ? "auto" : undefined} role={menu ? "menu" : "group"} aria-label={menu ? "Download formats" : `Download ${version} version`}>
+      <div className={menu ? `menu ${styles.downloadMenu}` : styles.formats} id={menu ? id : undefined} popover={menu ? "auto" : undefined} role={menu ? "menu" : "group"} aria-label={menu ? "Download formats" : `Download ${version} version`}>
         {(["pdf", "rtf"] as const).map((format) => (
           <button type="button" key={format} role={menu ? "menuitem" : undefined} onClick={() => void run(format)} disabled={busy} aria-label={`Download ${version} version as ${format === "pdf" ? "PDF" : "Word"}`}>
             {menu ? <><b data-format={format}>{format === "pdf" ? "PDF" : "DOC"}</b><span>{format === "pdf" ? "PDF document" : "Word document"}
@@ -65,6 +69,12 @@ function EmptyState({ review, onAction }: { review?: boolean; onAction: () => vo
   );
 }
 
+function initials(contract: PublicContract): string {
+  const sender = contract.review.sender;
+  const name = [sender?.first, sender?.last].filter((part) => part?.trim()).join(" ") || contract.pa;
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "?";
+}
+
 type Preview = { id: string } | null;
 export function DoneView({ contracts, catalog, plain, accountKnown, canOpenReview, onRequestReview, onBrowse, onOpenReview }: {
   contracts: readonly PublicContract[];
@@ -77,46 +87,73 @@ export function DoneView({ contracts, catalog, plain, accountKnown, canOpenRevie
   onOpenReview: (id: string) => void;
 }) {
   const [preview, setPreview] = useState<Preview>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<DoneSort>("newest");
+  const search = useRef<HTMLInputElement>(null);
   const awaitingReview = contracts.filter((contract) => contract.review.status === "pending").length;
   const reviewed = contracts.filter((contract) => contract.review.status === "reviewed").length;
+  const visibleContracts = useMemo(() => filterDoneContracts(contracts, query, sort), [contracts, query, sort]);
   return (
     <section className={styles.library} aria-labelledby="done-heading">
-      <header className={styles.header}>
-        <div className={styles.headerIntro}><span className={styles.kicker}>CONTRACT LIBRARY</span><h1 id="done-heading">My generated contracts</h1>
-          <p>Preview and download your saved contracts, or request an advisor review from a contract card. Reviewed contracts include both the original and advisor version.</p></div>
-        <button className="btn" type="button" onClick={onBrowse}><Icon name="plus" />New contract</button>
-      </header>
+      <h1 id="done-heading" className={styles.srOnly}>My generated contracts</h1>
       {!accountKnown && <p className="banner" role="alert">The document store is unavailable. Saved contracts cannot be listed.</p>}
-      {accountKnown && contracts.length > 0 && <div className={styles.overview} role="group" aria-label="Contract overview">
+      {accountKnown && <>
+        <div className={styles.libraryToolbar} role="search" aria-label="Search saved contracts">
+          <label className={styles.librarySearch}>
+            <Icon name="search" />
+            <input ref={search} type="search" value={query} aria-label="Search contracts"
+              placeholder="Search contracts — title, name, category…" onChange={(event) => setQuery(event.target.value)} />
+            {query && <button type="button" className={styles.searchClear} aria-label="Clear contract search"
+              onClick={() => { setQuery(""); search.current?.focus(); }}><Icon name="close" /></button>}
+          </label>
+          <label className={styles.sortBox}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4" />
+            </svg>
+            <select value={sort} aria-label="Sort contracts" onChange={(event) => setSort(event.target.value as DoneSort)}>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="awaiting">Awaiting review first</option>
+              <option value="reviewed">Reviewed first</option>
+              <option value="az">Name · A to Z</option>
+              <option value="za">Name · Z to A</option>
+            </select>
+          </label>
+        </div>
+        <div className={styles.overview} role="group" aria-label="Contract overview">
         <div className={styles.stat}><span className={styles.statIcon}><Icon name="file-done" /></span><span><small>Saved contracts</small><strong>{contracts.length}</strong></span></div>
         <div className={styles.stat} data-status="pending"><span className={styles.statIcon}><Icon name="clock" /></span><span><small>Awaiting review</small><strong>{awaitingReview}</strong></span></div>
         <div className={styles.stat} data-status="reviewed"><span className={styles.statIcon}><Icon name="done" /></span><span><small>Reviewed</small><strong>{reviewed}</strong></span></div>
-      </div>}
+        </div>
+      </>}
       {accountKnown && !contracts.length && <EmptyState onAction={onBrowse} />}
+      {accountKnown && contracts.length > 0 && visibleContracts.length === 0 && <div className={styles.empty}>
+        <h3>No contracts match that.</h3><p>Try a shorter word, or clear the search.</p>
+        <button className={styles.dark} type="button" onClick={() => { setQuery(""); search.current?.focus(); }}>Clear search</button>
+      </div>}
       <div className={styles.cards}>
-        {contracts.map((contract) => {
+        {visibleContracts.map((contract) => {
           const template = templateById(contract.templateId, catalog);
           const review = contract.review;
           return (
             <article className={styles.card} key={contract.id}>
-              <div className={catalogue.preview} style={{ backgroundColor: template.bg }} aria-hidden="true"><ContractThumbnail template={template} title={contract.title} /></div>
+              <button className={catalogue.preview} style={{ backgroundColor: template.bg }} type="button"
+                onClick={() => setPreview({ id: contract.id })} aria-label={`Preview ${contract.title}`}>
+                <ContractThumbnail template={template} title={contract.title} />
+              </button>
               <div className={catalogue.cardBody}>
                 <div className={catalogue.tags}><span>{template.cat}</span></div>
                 <h2>{contract.title}</h2><p className={catalogue.description}>{parties(contract)}</p>
                 <div className={catalogue.details}><span><Icon name="clock" />{when(contract.createdAt)}</span>{contract.city && <span>{contract.city}</span>}</div>
-                <button className={styles.previewLink} type="button" onClick={() => setPreview({ id: contract.id })} aria-label={"Tap to preview PDF: " + contract.title}><Icon name="review" />Tap to preview PDF</button>
-                <Download contract={contract} menu />
-                {review.status === "pending" && <div className={styles.statusPanel} data-status="pending"><span className={styles.badge} data-status="pending">Awaiting lawyer review</span><p className={styles.statusLine}>Sent {when(review.requestedAt)}. Your advisor can now review this contract.</p></div>}
-                {review.status === "reviewed" && <div className={styles.statusPanel} data-status="reviewed"><span className={styles.badge} data-status="reviewed">Reviewed by lawyer advisor</span>
-                  <p className={styles.statusLine}>Reviewed {when(review.reviewedAt)}. Compare the original with the published version below.</p></div>}
-                <div className={styles.actions}>
-                  {contract.reviewed?.length ? <button className="btn" type="button" onClick={() => setPreview({ id: contract.id })}>Compare versions</button> : null}
-                  {review.status === "none" ? <div className={styles.reviewPrompt}>
-                    <span className={styles.promptIcon}><Icon name="review" /></span>
-                    <span className={styles.promptCopy}><strong>Want an advisor’s review?</strong><small>Send this contract to your lawyer advisor.</small></span>
-                    <button className={styles.reviewAction} type="button" onClick={() => onRequestReview(contract)}><Icon name="review" />Request advisor review</button>
-                  </div> :
-                    canOpenReview ? <button className="btn secondary" type="button" onClick={() => onOpenReview(contract.id)}>{review.status === "pending" ? "Open advisor panel" : "Advisor panel"}</button> : null}
+                <div className={styles.cardActions}>
+                  <Download contract={contract} menu compact />
+                  <span className={styles.actionSpacer} aria-hidden="true" />
+                  {contract.reviewed?.length ? <button className={styles.iconButton} type="button" title="Compare versions"
+                    aria-label={`Compare versions of ${contract.title}`} onClick={() => setPreview({ id: contract.id })}><Icon name="compare" /></button> : null}
+                  {review.status === "none" ? <button className={styles.iconButton} type="button" title="Request advisor review"
+                    aria-label={`Request advisor review for ${contract.title}`} onClick={() => onRequestReview(contract)}><Icon name="send" /></button> : null}
+                  {review.status !== "none" && canOpenReview ? <button className={styles.iconButton} type="button" title="Open advisor panel"
+                    aria-label={`Open advisor panel for ${contract.title}`} onClick={() => onOpenReview(contract.id)}><Icon name="user" /></button> : null}
                 </div>
               </div>
             </article>
@@ -170,9 +207,10 @@ function SavedPreview({ contract, catalog, plain, onClose }: { contract?: Public
   );
 }
 
-export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDirtyChange, onPendingChange }: {
+export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDirtyChange, onPendingChange, catalog }: {
   onUpdated: (contract: PublicContract) => void;
   onToast: (text: string) => void; onDone: () => void; initialSelection: string | null;
+  catalog: readonly ContractTemplate[];
   onDirtyChange?: (dirty: boolean) => void;
   onPendingChange?: (pending: number) => void;
 }) {
@@ -181,6 +219,10 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
   const [truncated, setTruncated] = useState(false);
   const [selected, setSelected] = useState(initialSelection);
   const [refresh, setRefresh] = useState(0);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ReviewFilter>("all");
+  const [sort, setSort] = useState<ReviewSort>("pending");
+  const search = useRef<HTMLInputElement>(null);
   const dirty = useRef(false);
   const onDirty = useCallback((value: boolean) => {
     dirty.current = value;
@@ -203,42 +245,83 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
     return () => controller.abort();
   }, [refresh]);
 
-  const queue = (remote ?? []).filter((item) => item.review.status !== "none").sort((a, b) =>
-    Number(a.review.status !== "pending") - Number(b.review.status !== "pending") || (b.review.requestedAt ?? "").localeCompare(a.review.requestedAt ?? ""));
+  const queue = useMemo(() => filterReviewContracts(remote ?? [], "", "all", "pending"), [remote]);
+  const visibleQueue = useMemo(() => filterReviewContracts(queue, query, filter, sort), [queue, query, filter, sort]);
   const pending = queue.filter((item) => item.review.status === "pending").length;
   useEffect(() => { onPendingChange?.(pending); }, [onPendingChange, pending]);
+  useEffect(() => {
+    if (!remote) return;
+    if (queue.length === 0) { setSelected(null); return; }
+    if (selected && queue.some((item) => item.id === selected)) return;
+    setSelected(queue[0]?.id ?? null);
+  }, [remote, queue, selected]);
   const active = queue.find((item) => item.id === selected);
   const loading = !remote && !failed;
   const unavailable = failed;
+  const reviewedCount = queue.length - pending;
+  if (loading) return <ReviewLoadingSkeleton />;
   return (
     <section className={styles.library} aria-labelledby="review-heading">
-      <header className={`${styles.header} ${styles.reviewHeader}`}><div className={styles.headerIntro}><span className={styles.kicker}>LEGAL REVIEW · CASEWORK</span><h1 id="review-heading">Review desk</h1>
-        <p>Read each submitted agreement, make focused edits, and publish the reviewed wording for its owner.</p></div>
-        {!loading && (!unavailable || queue.length > 0) && <div className={styles.reviewStats} role="group" aria-label="Review queue summary">
-          <div className={styles.reviewStat} data-status="pending"><span className={styles.statIcon}><Icon name="clock" /></span><span><strong>{pending}</strong><small>Open requests</small></span></div>
-          <div className={styles.reviewStat} data-status="reviewed"><span className={styles.statIcon}><Icon name="done" /></span><span><strong>{queue.length - pending}</strong><small>Completed</small></span></div>
-        </div>}
-      </header>
+      <h1 id="review-heading" className={styles.srOnly}>Reviews</h1>
       <div className={styles.reviewLayout}>
-        <section className={styles.queue} aria-label="Contracts for review" aria-busy={loading}><div className={styles.queueHeading}><div><span className={styles.kicker}>INBOX</span><h2>Submissions</h2></div><span className={styles.queueCount}>{queue.length}</span></div>
-          <p className={styles.queueHint}>Pending requests first · Select a contract to review.</p>
-          {loading && <p role="status">Loading the review queue…</p>}
+        <section className={styles.queue} aria-label="Contracts for review" aria-busy={loading}>
+          <div className={styles.queueHeading}><h2>Submissions</h2><span className={styles.queueCount}>{queue.length}</span></div>
+          <label className={styles.queueSearch}><Icon name="search" /><input ref={search} type="search" value={query}
+            aria-label="Search submissions" placeholder="Search name, email, agreement…" onChange={(event) => setQuery(event.target.value)} />
+            {query && <button type="button" className={styles.searchClear} aria-label="Clear submission search"
+              onClick={() => { setQuery(""); search.current?.focus(); }}><Icon name="close" /></button>}
+          </label>
+          <label className={styles.queueSort}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4" />
+            </svg>
+            <span>Sort</span>
+            <select value={sort} aria-label="Sort submissions" onChange={(event) => setSort(event.target.value as ReviewSort)}>
+              <option value="pending">Pending first</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name-az">Name · A to Z</option>
+              <option value="name-za">Name · Z to A</option>
+              <option value="title-az">Agreement · A to Z</option>
+              <option value="email-az">Email · A to Z</option>
+            </select>
+          </label>
+          <div className={styles.queueFilters} role="group" aria-label="Filter by review status">
+            {(["all", "pending", "reviewed"] as const).map((value) => {
+              const count = value === "all" ? queue.length : value === "pending" ? pending : reviewedCount;
+              const label = value === "all" ? "All" : value === "pending" ? "Awaiting" : "Reviewed";
+              return <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
+                {label}<span className={styles.filterCount}>{count}</span>
+              </button>;
+            })}
+          </div>
           {unavailable && <p className="banner" role="alert">The review queue could not be loaded.</p>}
           {!loading && !unavailable && !queue.length && <EmptyState review onAction={onDone} />}
           {truncated && <p className={styles.queueHint}>Showing the 200 most recent submissions.</p>}
-          {queue.map((item) => (
-            <button type="button" className={styles.queueItem} key={item.id} aria-pressed={selected === item.id} onClick={() => { if (item.id !== selected && mayLeave()) { onDirty(false); setSelected(item.id); } }}>
-              <span className={styles.queueTitle}><strong>{item.title}</strong><span className={styles.badge} data-status={item.review.status}>{reviewBadge(item.review.status)}</span></span>
-              <span className={styles.queueParties}>{parties(item)}</span>
-              {item.review.sender && <span className={styles.queueSender}>Submitted by {[item.review.sender.first, item.review.sender.last].filter(Boolean).join(" ") || item.review.sender.email}</span>}
-              <small className={styles.queueDate}>{item.review.status === "pending" ? "Requested " + when(item.review.requestedAt) : "Completed " + when(item.review.reviewedAt)}</small>
-            </button>
-          ))}
-          {(failed || queue.length > 0) && <button type="button" className={"btn secondary " + styles.refresh} onClick={() => {
+          {!loading && !unavailable && queue.length > 0 && visibleQueue.length === 0 && <div className={styles.queueEmpty}>
+            <strong>No matches</strong><span>Nothing matches {query.trim() ? `“${query.trim()}”` : "in this filter"}.</span>
+            <button type="button" className="btn secondary" onClick={() => { setQuery(""); setFilter("all"); search.current?.focus(); }}>Clear search and filter</button>
+          </div>}
+          <div className={styles.queueList}>
+            {visibleQueue.map((item, index) => {
+              const sender = item.review.sender;
+              const senderName = [sender?.first, sender?.last].filter((part) => part?.trim()).join(" ") || item.pa || "Party A";
+              return <button type="button" className={styles.queueItem} key={item.id} aria-pressed={selected === item.id}
+                onClick={() => { if (item.id !== selected && mayLeave()) { onDirty(false); setSelected(item.id); } }}>
+                <span className={styles.queueItemHead}><span className={styles.queueIndex} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <span className={styles.queueAvatar} aria-hidden="true">{initials(item)}</span>
+                  <span className={styles.queueItemTitles}><strong>{item.title}</strong><small>{senderName}</small></span>
+                  <span className={styles.badge} data-status={item.review.status}>{item.review.status === "pending" ? "Awaiting" : "Reviewed"}</span>
+                </span>
+              </button>;
+            })}
+          </div>
+          {queue.length > 0 && <p className={styles.queueShowing} aria-live="polite">Showing {visibleQueue.length} of {queue.length}</p>}
+          {failed && <button type="button" className={"btn secondary " + styles.refresh} onClick={() => {
             if (mayLeave()) { onDirty(false); setFailed(false); setRemote(null); setRefresh((n) => n + 1); }
           }}>Refresh queue</button>}
         </section>
-        {active ? <AdvisorEditor key={active.id + (active.reviewRevision ?? "")} contract={active} onDirty={onDirty} onToast={onToast}
+        {active ? <AdvisorEditor key={active.id} contract={active} category={templateById(active.templateId, catalog).cat} onDirty={onDirty} onToast={onToast}
           onUpdated={(next) => { setRemote((items) => (items ?? []).map((item) => item.id === next.id ? next : item)); onUpdated({ ...next, review: ownerReview(next.review) }); }} /> :
           queue.length > 0 && <div className={styles.pick}><span className={styles.pickIcon}><Icon name="review" /></span><strong>Choose a contract to review</strong><span>Select a request from the inbox to read the document and start editing.</span></div>}
       </div>

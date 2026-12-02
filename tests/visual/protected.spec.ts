@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Dialog, type Page, type TestInfo } from "@playwright/test";
 import { BUILTIN_PLANS } from "../../src/lib/contracts/plans";
 import { BUILTIN_PROMOS } from "../../src/lib/contracts/promos";
 import { documentFromInput } from "../../src/lib/contracts/assemble";
@@ -144,6 +144,140 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
 }
 
+test("workspace follows the mockup hero and reveals templates in batches", async ({ page }, info) => {
+  const batch: PublicTemplate[] = Array.from({ length: 12 }, (_, index) => ({
+    ...uploadedTemplate,
+    id: `uploaded-service-schedule-${index + 1}`,
+    name: `Uploaded service schedule ${index + 1}`,
+  }));
+  let releaseTemplates!: () => void;
+  const templatesGate = new Promise<void>((resolve) => { releaseTemplates = resolve; });
+  await page.route("**/api/v1/templates", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await templatesGate;
+    await route.fulfill({ json: { templates: batch, truncated: false } });
+  });
+
+  await page.goto("/?role=advisor");
+  await expect(page.getByRole("heading", { name: "Describe the deal." })).toBeVisible();
+  await expect(page.getByText("Pick a template, set out the work and terms in one paragraph, and read the preliminary risk review — the draft is built from what you write.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Browse templates" })).toHaveAttribute("href", "#workspace");
+  await expect(page.getByRole("img", { name: "Loading agreement preview" })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Loading contract templates" })).toBeVisible();
+  await capture(page, info, "workspace-hero");
+
+  releaseTemplates();
+  const cards = page.locator('[aria-labelledby="templates-heading"] article');
+  await expect(cards).toHaveCount(6);
+
+  await page.getByRole("link", { name: "Browse templates" }).click();
+  await expect(page.locator("#workspace")).toBeInViewport();
+  await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    const sentinel = document.querySelector<HTMLElement>('[class*="sentinel"]');
+    if (!sentinel) throw new Error("Template loading sentinel is missing.");
+    const top = window.scrollY + sentinel.getBoundingClientRect().top - window.innerHeight / 2;
+    window.scrollTo(0, Math.max(0, top));
+  });
+  await expect.poll(async () => cards.count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(9);
+  await capture(page, info, "template-batch");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('[aria-label="Agreement preview: Service Level Agreement"] h2')).toHaveText("Service Level Agreement");
+  await capture(page, info, "workspace-loaded");
+});
+
+test("Done and Reviews show page-shaped loading states", async ({ page }) => {
+  let releaseContracts!: () => void;
+  const contractsResponseGate = new Promise<void>((resolve) => { releaseContracts = resolve; });
+  await page.route("**/api/v1/contracts**", async (route) => {
+    if (route.request().method() === "GET") await contractsResponseGate;
+    await route.fallback();
+  });
+
+  await page.goto("/?role=advisor");
+  await page.getByRole("button", { name: /^Done\b/ }).click();
+  await expect(page.getByRole("status", { name: "Loading saved contracts" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search contracts" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "My generated contracts" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reviews", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Reviews", exact: true }).click();
+  await expect(page.getByRole("status", { name: "Loading submissions and review document" })).toBeVisible();
+  await expect(page.locator('[class*="docToolbar"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toHaveCount(0);
+  releaseContracts();
+  await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+test("workspace includes the animated workflow and mockup footer", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/?role=advisor");
+
+  const templatesNav = page.getByRole("button", { name: "Templates", exact: true });
+  await templatesNav.hover();
+  await expect.poll(() => templatesNav.evaluate((element) => getComputedStyle(element, "::after").display)).toBe("none");
+
+  const howLoading = page.getByRole("status", { name: "Loading how it works" });
+  const footerLoading = page.getByRole("status", { name: "Loading workspace footer" });
+  await expect(howLoading).toBeVisible();
+  await expect(footerLoading).toBeVisible();
+  await expect(page.locator("#how button")).toHaveCount(0);
+
+  const how = page.locator("#how");
+  await how.scrollIntoViewIfNeeded();
+  const steps = [
+    "Step 1 — Tell us who the deal is between",
+    "Step 2 — Describe the deal in one paragraph",
+    "Step 3 — Check the terms and the risk review",
+    "Step 4 — Generate & download the draft",
+  ];
+  for (const name of steps) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeVisible();
+  }
+  await expect(howLoading).toHaveCount(0);
+
+  const firstStep = page.getByRole("button", { name: steps[0], exact: true });
+  const secondStep = page.getByRole("button", { name: steps[1], exact: true });
+  const thirdStep = page.getByRole("button", { name: steps[2], exact: true });
+  const activeProgress = () => how.locator('[data-active="true"]');
+  await firstStep.evaluate((element) => (element as HTMLButtonElement).click());
+  await firstStep.evaluate((element) => (element as HTMLButtonElement).blur());
+  await page.mouse.move(1, 1);
+  await expect(activeProgress()).toHaveAttribute("data-running", "true");
+  await page.clock.fastForward(3800);
+  await expect(secondStep).toHaveAttribute("aria-current", "step");
+  if (page.viewportSize()!.width > 640) {
+    await secondStep.hover();
+    await expect(activeProgress()).not.toHaveAttribute("data-running");
+    await page.clock.fastForward(3800);
+    await page.clock.fastForward(3800);
+    await expect(secondStep).toHaveAttribute("aria-current", "step");
+    await page.mouse.move(1, 1);
+    await expect(activeProgress()).toHaveAttribute("data-running", "true");
+    await page.clock.fastForward(3800);
+    await expect(thirdStep).toHaveAttribute("aria-current", "step");
+  }
+
+  const footer = page.locator('footer[aria-label$=" footer"]');
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footerLoading).toHaveCount(0);
+  await expect(footer).toBeVisible();
+  await expect(footer.getByText("A clearer agreement, built from your deal.")).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Templates", exact: true })).toHaveAttribute("href", "#workspace");
+  await expect(footer.getByRole("link", { name: "How it works", exact: true })).toHaveAttribute("href", "#how");
+  await footer.getByRole("button", { name: "Start drafting" }).click();
+  await expect(page.locator("#workspace")).toBeInViewport();
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer.getByRole("button", { name: "Disclaimer" })).toBeVisible();
+  await footer.getByRole("button", { name: "Terms of Service" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Terms of Service" })).toBeVisible();
+  await page.getByRole("button", { name: "Close policy" }).click();
+  await expect(page.getByRole("dialog", { name: "Terms of Service" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
 test("owner opens saved versions, completes generator steps and browses account panes", async ({ page }, info) => {
   await exposeUploadedTemplate(page);
   await page.goto("/");
@@ -153,17 +287,23 @@ test("owner opens saved versions, completes generator steps and browses account 
   await expect(page.getByRole("button", { name: "Reviews", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Open advisor panel|Advisor panel)$/ })).toHaveCount(0);
-  await expect(page.getByText("Awaiting lawyer review", { exact: true })).toBeVisible();
+  await expect(page.getByText("Awaiting lawyer review", { exact: true })).toHaveCount(0);
+  const savedSearch = page.getByRole("searchbox", { name: "Search contracts" });
+  await savedSearch.fill("Reviewed agreement");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await savedSearch.fill("");
+  await page.getByRole("combobox", { name: "Sort contracts" }).selectOption("az");
   await capture(page, info, "done");
   const reviewedContract = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reviewed agreement", exact: true }) });
-  await reviewedContract.getByRole("button", { name: "Compare versions", exact: true }).click();
+  await reviewedContract.getByRole("button", { name: /Compare versions of Reviewed agreement/ }).click();
   const versionPreview = page.getByRole("dialog", { name: "Reviewed agreement" });
   await expect(versionPreview.getByRole("region", { name: "Original version" })).toBeVisible();
   await versionPreview.getByRole("combobox", { name: "Show different versions" }).selectOption({ label: "Reviewed version · lawyer advisor" });
   await expect(versionPreview.getByRole("region", { name: "Reviewed version" })).toBeVisible();
   await capture(page, info, "versions");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "New contract" }).click();
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search contract templates" }).fill("Uploaded service schedule");
   await page.getByRole("button", { name: "Generate contract for Uploaded service schedule" }).click();
   const wizard = page.getByRole("dialog", { name: "Uploaded service schedule" });
   await wizard.getByRole("button", { name: "Continue" }).click();
@@ -210,7 +350,8 @@ test("owner opens saved versions, completes generator steps and browses account 
   await wizard.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("heading", { name: "My generated contracts" })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(3);
-  await expect(page.getByRole("article").first()).toContainText("Persisted uploaded schedule");
+  const savedUpload = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Persisted uploaded schedule", exact: true }) });
+  await expect(savedUpload).toBeVisible();
   await page.getByRole("button", { name: /Test Reader/ }).click();
   const accountMenu = page.getByRole("group", { name: "Account" });
   await expect(accountMenu).toContainText("Pro plan · Unlimited contracts");
@@ -233,29 +374,103 @@ test("owner opens saved versions, completes generator steps and browses account 
   const dialogBox = await settings.boundingBox();
   const closeBox = await closeSettings.boundingBox();
   expect(dialogBox && closeBox).toBeTruthy();
-  expect(Math.abs(closeBox!.x + closeBox!.width / 2 - (dialogBox!.x + dialogBox!.width))).toBeLessThanOrEqual(3);
-  expect(Math.abs(closeBox!.y + closeBox!.height / 2 - dialogBox!.y)).toBeLessThanOrEqual(3);
   const viewport = page.viewportSize();
+  expect(viewport).toBeTruthy();
+  if (info.project.name === "phone") {
+    expect({ x: dialogBox!.x, y: dialogBox!.y, width: dialogBox!.width, height: dialogBox!.height })
+      .toEqual({ x: 0, y: 0, width: viewport!.width, height: viewport!.height });
+  }
+  const profileBox = await settings.locator('[aria-labelledby="account-heading"] > div').first().boundingBox();
+  expect(profileBox).toBeTruthy();
+  const expectedProfileX = info.project.name === "phone" ? 18 : dialogBox!.x + 218 + 34;
+  const expectedProfileY = info.project.name === "phone" ? 198.09 : dialogBox!.y + 30 + 56.09 + 22;
+  const expectedProfileWidth = info.project.name === "phone" ? viewport!.width - 36 : 694;
+  expect(Math.abs(profileBox!.x - expectedProfileX)).toBeLessThanOrEqual(2);
+  expect(Math.abs(profileBox!.y - expectedProfileY)).toBeLessThanOrEqual(2);
+  expect(Math.abs(profileBox!.width - expectedProfileWidth)).toBeLessThanOrEqual(2);
+  expect(Math.abs(profileBox!.height - 112)).toBeLessThanOrEqual(2);
+  expect(Math.abs(dialogBox!.x + dialogBox!.width - closeBox!.x - closeBox!.width - (info.project.name === "phone" ? 12 : 14))).toBeLessThanOrEqual(1);
+  expect(Math.abs(closeBox!.y - dialogBox!.y - (info.project.name === "phone" ? 12 : 14))).toBeLessThanOrEqual(1);
   expect(closeBox!.x).toBeGreaterThanOrEqual(3);
   expect(closeBox!.y).toBeGreaterThanOrEqual(3);
   expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(viewport!.width - 3);
   expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(viewport!.height - 3);
-  const settingsLayout = settings.getByRole("navigation", { name: "Settings categories" }).locator("..");
-  await expect(settingsLayout).toHaveCSS("gap", info.project.name === "phone" ? "12px" : "14px");
-  await expect(settings.locator("[data-settings-panel]")).toHaveCSS("padding-left", info.project.name === "phone" ? "14px" : "18px");
+  const settingsLayout = settings.locator("[data-settings-layout]");
+  await expect(settingsLayout).toHaveCSS("gap", "0px");
+  await expect(settingsLayout).toHaveCSS("padding", "0px");
+  const settingsContent = settings.locator("[data-settings-content]");
+  await expect(settingsContent).toHaveCSS("padding-left", info.project.name === "phone" ? "18px" : "34px");
+  const settingsNav = settings.getByRole("navigation", { name: "Settings sections" });
+  const firstName = settings.getByLabel("First name");
+  await firstName.fill("Edited");
+  await expect(settings.getByText("You have unsaved changes.")).toBeVisible();
+  await settings.getByRole("button", { name: "Discard" }).click();
+  await expect(firstName).toHaveValue("Test");
+  await settings.getByRole("button", { name: "Log out", exact: true }).click();
+  const logoutConfirm = page.getByRole("alertdialog", { name: "Log out of Nitisara?" });
+  await expect(logoutConfirm).toBeVisible();
+  const confirmLogout = logoutConfirm.getByRole("button", { name: "Log out", exact: true });
+  await expect(confirmLogout).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(logoutConfirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(confirmLogout).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(logoutConfirm).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Log out", exact: true })).toBeFocused();
   for (const [category, name] of [["Account", "account"], ["Usage", "usage"], ["Plans & pricing", "plans"]]) {
-    await settings.getByRole("button", { name: category, exact: true }).click();
-    await expect(settings.getByRole("heading", { name: category, exact: true })).toBeVisible();
-    await expect(settings.locator("[data-settings-panel] > h2")).toHaveText(category);
+    await settingsNav.getByRole("button", { name: category, exact: true }).click();
+    await expect(settingsContent.getByRole("heading", { name: category, exact: true })).toBeVisible();
+    if (category === "Usage") {
+      await expect(settingsContent.getByRole("heading", { name: "Pro plan", exact: true })).toBeVisible();
+      await expect(settingsContent.locator('section[aria-labelledby="usage-heading"] > div:nth-child(2) > p'))
+        .toHaveText("Unlimited contracts · Legal advisor included");
+      const planLimit = settingsContent.getByText("Unlimited", { exact: true });
+      const limitFitsOneLine = await planLimit.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = range.getClientRects();
+        const line = lines.item(0);
+        return lines.length === 1 && line !== null && line.width <= element.clientWidth + 1;
+      });
+      expect(limitFitsOneLine).toBe(true);
+    }
+    if (category === "Plans & pricing") {
+      await expect(settings.getByRole("heading", { name: "Payments & monthly deductions" })).toBeVisible();
+      const carousel = settings.getByRole("group", { name: "Plan carousel" });
+      const cards = carousel.locator("article");
+      const firstCard = await cards.nth(0).boundingBox();
+      expect(firstCard).toBeTruthy();
+      await settings.getByRole("button", { name: "Next plans" }).click();
+      await expect.poll(async () => {
+        const nextCard = await cards.nth(1).boundingBox();
+        return nextCard && firstCard ? Math.abs(nextCard.x - firstCard.x) : Number.POSITIVE_INFINITY;
+      }).toBeLessThanOrEqual(1);
+    }
     await capture(page, info, name);
   }
+  await closeSettings.click();
+  await expect(settings).toBeHidden();
 });
 
 test("advisor selects a pending review and opens the editor", async ({ page }, info) => {
   await page.goto("/?role=advisor");
   await expect(page.getByRole("navigation").getByRole("button", { name: "Admin" })).toHaveCount(0);
   await page.getByRole("button", { name: /^Reviews?\b/ }).click();
-  await page.getByRole("button", { name: /Non-Disclosure Agreement.*Awaiting review/ }).click();
+  await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible();
+  const queueSearch = page.getByRole("searchbox", { name: "Search submissions" });
+  await queueSearch.fill("Reviewed agreement");
+  await expect(page.getByRole("button", { name: /Reviewed agreement/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Non-Disclosure Agreement/ })).toHaveCount(0);
+  await queueSearch.fill("");
+  const filters = page.getByRole("group", { name: "Filter by review status" });
+  await filters.getByRole("button", { name: /^Reviewed/ }).click();
+  await expect(page.getByRole("button", { name: /Reviewed agreement/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Non-Disclosure Agreement/ })).toHaveCount(0);
+  await filters.getByRole("button", { name: /^Awaiting/ }).click();
+  await page.getByRole("button", { name: /Non-Disclosure Agreement.*Awaiting/ }).click();
+  await expect(page.getByRole("region", { name: "Overview" })).toBeVisible();
+  await page.getByRole("button", { name: "Start editing" }).click();
   await expect(page.getByRole("toolbar", { name: "Document formatting" })).toBeVisible();
   const editorDocument = page.locator("[contenteditable=true]");
   await expect(editorDocument).toContainText("keep the information private");
@@ -270,7 +485,9 @@ test("advisor selects a pending review and opens the editor", async ({ page }, i
     const menuBox = await editMenu.boundingBox();
     const navBox = await page.getByRole("navigation", { name: "Contracts" }).boundingBox();
     expect(menuBox && navBox).toBeTruthy();
-    expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(navBox!.y - 4);
+    const overlaps = menuBox!.x < navBox!.x + navBox!.width && menuBox!.x + menuBox!.width > navBox!.x
+      && menuBox!.y < navBox!.y + navBox!.height && menuBox!.y + menuBox!.height > navBox!.y;
+    expect(overlaps).toBe(false);
   }
   await capture(page, info, "advisor-edit-menu");
   await editMenu.getByRole("menuitem", { name: "Edit selected text…" }).click();
@@ -280,13 +497,21 @@ test("advisor selects a pending review and opens the editor", async ({ page }, i
     const editBox = await selectionEdit.boundingBox();
     const navBox = await page.getByRole("navigation", { name: "Contracts" }).boundingBox();
     expect(editBox && navBox).toBeTruthy();
-    expect(editBox!.y + editBox!.height).toBeLessThanOrEqual(navBox!.y - 4);
+    const overlaps = editBox!.x < navBox!.x + navBox!.width && editBox!.x + editBox!.width > navBox!.x
+      && editBox!.y < navBox!.y + navBox!.height && editBox!.y + editBox!.height > navBox!.y;
+    expect(overlaps).toBe(false);
   }
   const replacement = page.getByRole("textbox", { name: "Replacement wording" });
   await expect(replacement).toBeFocused();
   await replacement.fill("The parties agree to protect all confidential information.");
   await page.getByRole("button", { name: "Apply edit", exact: true }).click();
   await expect(editorDocument).toContainText("The parties agree to protect all confidential information.");
+  await page.getByRole("button", { name: /Note & publish/ }).click();
+  await page.getByRole("button", { name: "Publish reviewed version" }).click();
+  const publishConfirmation = page.getByRole("dialog", { name: "Publish reviewed version?" });
+  await expect(publishConfirmation).toBeVisible();
+  await expect(publishConfirmation.getByText("Your edited wording becomes the advisor version in Done, shown next to the original.")).toBeVisible();
+  await publishConfirmation.getByRole("button", { name: "Back", exact: true }).click();
 });
 
 test("generator keeps the draft after a failed save and can retry", async ({ page }) => {
@@ -304,7 +529,8 @@ test("generator keeps the draft after a failed save and can retry", async ({ pag
   await exposeUploadedTemplate(page);
   await page.goto("/");
   await page.getByRole("button", { name: /^Done\b/ }).click();
-  await page.getByRole("button", { name: "New contract" }).click();
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search contract templates" }).fill("Uploaded service schedule");
   await page.getByRole("button", { name: "Generate contract for Uploaded service schedule" }).click();
   const wizard = page.getByRole("dialog", { name: "Uploaded service schedule" });
   await wizard.getByLabel(/Party A/).fill("Party One");
@@ -354,7 +580,7 @@ test("administrator dashboard exposes review queue and database-backed team acce
     }
   }
   await rail.getByRole("button", { name: "Reviews", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Review desk", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Non-Disclosure Agreement/ })).toBeVisible();
   await capture(page, info, "admin-reviews");
 
@@ -371,7 +597,7 @@ test("administrator dashboard exposes review queue and database-backed team acce
 test("lawyer dashboard opens the reviewer queue", async ({ page }) => {
   await page.goto("/?role=advisor");
   await page.getByRole("button", { name: "Reviews", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Review desk", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Non-Disclosure Agreement/ })).toBeVisible();
 });
 
@@ -394,4 +620,300 @@ test("administrator changes a plan and deletes an account through confirmed acti
   await expect(deletion.getByText(/permanently removed/)).toBeVisible();
   await deletion.getByRole("button", { name: "Delete account" }).click();
   await expect(page.getByRole("combobox", { name: "Plan for Target Account" })).toHaveCount(0);
+});
+
+test("SLA dialog uses the deal mockup surface and keeps paragraph answers locked until a side is chosen", async ({ page }, info) => {
+  await page.goto("/sla-modal");
+  const readBrowserStorage = () => page.evaluate(async () => ({
+    local: Object.entries(localStorage),
+    session: Object.entries(sessionStorage),
+    cookies: document.cookie,
+    indexedDb: typeof indexedDB.databases === "function"
+      ? (await indexedDB.databases()).map((database) => database.name ?? null)
+      : null,
+  }));
+  const browserStorageBefore = await readBrowserStorage();
+  const dialog = page.locator('dialog[aria-labelledby="sla-intake-title"]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("background-color", "rgb(233, 239, 231)");
+  const steps = dialog.getByRole("list", { name: "SLA intake steps" });
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  for (const label of ["Deal details", "Quick questions", "Money", "Days & hours"]) {
+    await expect(steps.getByText(label, { exact: true })).toBeVisible();
+  }
+  const stepLabelMetrics = async () => steps.locator("li").evaluateAll((items) => items.map((item) => {
+    const label = item.querySelector("span:last-child");
+    if (!label) return null;
+    const style = getComputedStyle(label);
+    return { text: label.textContent, clientWidth: label.clientWidth, scrollWidth: label.scrollWidth,
+      display: style.display, textOverflow: style.textOverflow, overflow: style.overflow };
+  }));
+  const stepLabelsFit = async () => (await stepLabelMetrics()).every((label) => Boolean(label && label.scrollWidth <= label.clientWidth));
+  expect(await stepLabelsFit(), JSON.stringify(await stepLabelMetrics())).toBe(true);
+  const sideLegend = dialog.getByText("Choose the side you’re on", { exact: true });
+  await expect(sideLegend).toBeVisible();
+  const stepBounds = await steps.boundingBox();
+  const sideLegendBounds = await sideLegend.boundingBox();
+  expect(sideLegendBounds?.y).toBeGreaterThan((stepBounds?.y ?? 0) + (stepBounds?.height ?? 0));
+  const stepLabelBounds = await Promise.all(["Deal details", "Quick questions", "Money", "Days & hours"]
+    .map((label) => steps.getByText(label, { exact: true }).boundingBox()));
+  for (let index = 1; index < stepLabelBounds.length; index += 1) {
+    expect(stepLabelBounds[index - 1] && stepLabelBounds[index] && stepLabelBounds[index - 1]!.x + stepLabelBounds[index - 1]!.width)
+      .toBeLessThanOrEqual(stepLabelBounds[index]!.x + 1);
+  }
+  const pageBackground = await page.locator("body").evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(pageBackground).toContain("radial-gradient");
+
+  const dealFields = page.getByTestId("sla-deal-fields");
+  const firstAnswer = dealFields.getByTestId("sla-answer-blank").first();
+  await expect(dealFields).toHaveAttribute("data-locked", "true");
+  await expect(firstAnswer).toBeDisabled();
+  await expect.poll(() => firstAnswer.evaluate((element) => getComputedStyle(element).cursor)).toBe("default");
+  await capture(page, info, "sla-deal-details");
+
+  const paragraph = dealFields.getByTestId("sla-deal-paragraph");
+  await dialog.getByRole("button", { name: "I receive the service" }).click();
+  await expect(paragraph).toContainText(
+    "My business is your business name, based in city. The work their business name does for us is the work. Not included: what's left out.",
+  );
+  await dialog.getByRole("button", { name: "I provide the service" }).click();
+  await expect(dealFields).toHaveAttribute("data-locked", "false");
+  await expect(firstAnswer).toBeEnabled();
+  await expect(paragraph).toContainText(
+    "My business is your business name, based in city. The work we do for their business name is the work. Not included: what's left out.",
+  );
+  await expect(paragraph.getByTestId("sla-punctuation-join")).toHaveCount(9);
+  const punctuationLayout = await paragraph.getByTestId("sla-punctuation-join").evaluateAll((joins) => joins.every((join) => {
+    const blank = join.querySelector("button");
+    const mark = join.querySelector("span");
+    if (!blank || !mark) return false;
+    const blankRect = blank.getBoundingClientRect();
+    const markRect = mark.getBoundingClientRect();
+    const sameLine = blankRect.top < markRect.bottom && markRect.top < blankRect.bottom;
+    const horizontalGap = markRect.left - blankRect.right;
+    return sameLine && horizontalGap >= -1 && horizontalGap <= 1;
+  }));
+  expect(punctuationLayout).toBe(true);
+  await expect(paragraph.locator("span").first()).toHaveCSS("color", "rgb(111, 130, 114)");
+  await capture(page, info, "sla-deal-details-chosen");
+
+  const answerCard = dialog.getByTestId("sla-answer-options");
+  await expect(answerCard.getByText("What is your business called?", { exact: true })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Your business name" }).fill("Provider Co");
+  await answerCard.getByRole("button", { name: /Continue/ }).click();
+  await expect(answerCard.getByText("Who is the other party?", { exact: true })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "The other side’s name" }).fill("Customer Co");
+  await answerCard.getByRole("button", { name: /Continue/ }).click();
+  const city = dialog.getByRole("searchbox", { name: "Which city do you work from?" });
+  await city.fill("Pune");
+  await city.press("Enter");
+  await dialog.getByRole("textbox", { name: "What work will you do for them?" }).fill("monthly software support");
+  await dialog.getByRole("textbox", { name: "What work will you do for them?" }).press("Enter");
+  await dialog.getByRole("button", { name: "Nothing specific", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remotely", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "How much do they pay you, before GST?" }).fill("75000");
+  await dialog.getByRole("textbox", { name: "How much do they pay you, before GST?" }).press("Enter");
+  await dialog.getByRole("button", { name: "30 days", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await dialog.getByRole("button", { name: "12 months", exact: true }).click();
+  await dialog.getByRole("button", { name: "30 days", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "A few quick questions", exact: true })).toBeVisible();
+  await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  await capture(page, info, "sla-quick-questions");
+  const categoryChoices = dialog.getByRole("group", { name: "Work category" });
+  await categoryChoices.getByRole("button", { name: "Software subscription", exact: true }).click();
+  await expect(categoryChoices.getByRole("button", { name: "Software subscription", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const customerChoices = dialog.getByRole("group", { name: "Customer type" });
+  await customerChoices.getByRole("button", { name: "None of these", exact: true }).click();
+  await expect(customerChoices.getByRole("button", { name: "None of these", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(dealFields.getByRole("button", { name: /What work will you do for them\?/ })).toContainText("monthly software support");
+
+  const bounds = await dialog.boundingBox();
+  if (info.project.name === "phone") {
+    expect(bounds?.width).toBe(390);
+    await expect(dialog).toHaveCSS("border-radius", "0px");
+  } else {
+    expect(bounds?.width).toBe(920);
+    await expect(dialog).toHaveCSS("border-radius", "22px");
+  }
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const tabletBounds = await dialog.boundingBox();
+  expect(tabletBounds?.width).toBe(732);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+  expect(await stepLabelsFit(), JSON.stringify(await stepLabelMetrics())).toBe(true);
+  expect(await page.locator("body").evaluate((element) => getComputedStyle(element).backgroundImage)).toBe(pageBackground);
+
+  let backdropClosed = false;
+  const backdropDialogHandler = (browserDialog: Dialog) => {
+    backdropClosed = true;
+    void browserDialog.dismiss();
+  };
+  page.on("dialog", backdropDialogHandler);
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeVisible();
+  page.off("dialog", backdropDialogHandler);
+  expect(backdropClosed).toBe(false);
+
+  if (info.project.name === "phone") {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toHaveCSS("border-radius", "0px");
+  }
+
+  const closeButton = dialog.getByRole("button", { name: "Close SLA intake" });
+  await expect(closeButton.locator("svg")).toBeVisible();
+  await expect(closeButton).toHaveCSS("width", "44px");
+  await page.keyboard.press("Escape");
+  const warning = page.getByRole("alertdialog", { name: "Leave this intake?" });
+  await expect(warning).toBeVisible();
+  await expect(warning.getByText(/aren’t saved in browser storage/i)).toBeVisible();
+  await expect(warning.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await page.screenshot({ path: info.outputPath("sla-close-confirmation.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(paragraph).toContainText("monthly software support");
+
+  await dialog.getByRole("button", { name: "Close SLA intake" }).click();
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Discard answers" }).click();
+  await expect(dialog).not.toBeVisible();
+  const browserStorageAfter = await readBrowserStorage();
+  expect(browserStorageAfter).toEqual(browserStorageBefore);
+  expect(JSON.stringify(browserStorageAfter)).not.toContain("Provider Co");
+});
+
+test("SLA form sends its entered values to the populated PDF preview", async ({ page }, info) => {
+  await page.goto("/sla-modal");
+  const dialog = page.locator('dialog[aria-labelledby="sla-intake-title"]');
+  const expectCardsFit = async () => {
+    const cardLayout = await dialog.evaluate((element) => {
+      const content = element.querySelector<HTMLElement>('[data-testid="sla-stage-content"]');
+      if (!content) return { overflow: true, cards: [] };
+      const contentBox = content.getBoundingClientRect();
+      const cards = [...content.querySelectorAll<HTMLElement>(
+        '[data-testid="sla-answer-options"], [data-testid="sla-question-card"], [data-testid="sla-money-card"], [data-testid="sla-service-hours-card"]',
+      )];
+      return {
+        overflow: content.scrollWidth > content.clientWidth + 1,
+        cards: cards.map((card) => {
+          const box = card.getBoundingClientRect();
+          const legendBox = card.querySelector<HTMLElement>("legend")?.getBoundingClientRect();
+          const controls = [...card.querySelectorAll<HTMLElement>("button, input, select, textarea")].map((control) => {
+            const rect = control.getBoundingClientRect();
+            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+          });
+          const overlaps: number[] = [];
+          for (let first = 0; first < controls.length; first += 1) {
+            for (let second = first + 1; second < controls.length; second += 1) {
+              const a = controls[first]!;
+              const b = controls[second]!;
+              if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) overlaps.push(first, second);
+            }
+          }
+          return {
+            testId: card.dataset.testid,
+            insideContent: box.left >= contentBox.left - 1 && box.right <= contentBox.right + 1,
+            legendInsideCard: !legendBox || (legendBox.top >= box.top + 1 && legendBox.bottom <= box.bottom - 1),
+            controlsContained: controls.every((rect) => rect.left >= box.left - 1 && rect.right <= box.right + 1),
+            overlaps: [...new Set(overlaps)],
+          };
+        }),
+      };
+    });
+    expect(cardLayout.overflow, JSON.stringify(cardLayout)).toBe(false);
+    expect(cardLayout.cards.length).toBeGreaterThan(0);
+    expect(cardLayout.cards.every((card) => card.insideContent && card.legendInsideCard && card.controlsContained && card.overlaps.length === 0), JSON.stringify(cardLayout.cards)).toBe(true);
+  };
+  await dialog.getByRole("button", { name: "I provide the service" }).click();
+  await expectCardsFit();
+
+  const answerCard = dialog.getByTestId("sla-answer-options");
+  await dialog.getByRole("textbox", { name: "Your business name" }).fill("UI Provider Studio");
+  await answerCard.getByRole("button", { name: /Continue/ }).click();
+  await dialog.getByRole("textbox", { name: "The other side’s name" }).fill("UI Customer Co");
+  await answerCard.getByRole("button", { name: /Continue/ }).click();
+  const city = dialog.getByRole("searchbox", { name: "Which city do you work from?" });
+  await city.fill("Pune");
+  await city.press("Enter");
+  const work = dialog.getByRole("textbox", { name: "What work will you do for them?" });
+  await work.fill("monthly software support for the customer");
+  await work.press("Enter");
+  await dialog.getByRole("button", { name: "Nothing specific", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remotely", exact: true }).click();
+  const fee = dialog.getByRole("textbox", { name: "How much do they pay you, before GST?" });
+  await fee.fill("75000");
+  await fee.press("Enter");
+  await dialog.getByRole("button", { name: "30 days", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await dialog.getByRole("button", { name: "12 months", exact: true }).click();
+  await dialog.getByRole("button", { name: "30 days", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.locator("#sla-intake-title")).toHaveText("Quick questions");
+  await expectCardsFit();
+
+  await dialog.getByRole("group", { name: "Work category" }).getByRole("button", { name: "Software subscription", exact: true }).click();
+  const customerTypeGroup = dialog.getByRole("group", { name: "Customer type" });
+  for (const label of ["Bank or NBFC", "Insurer", "SEBI-registered business", "Telecom business", "Government or PSU", "Customer outside India", "Individual consumer"]) {
+    await customerTypeGroup.getByRole("button", { name: label, exact: true }).click();
+    await expect(dialog.locator("#sla-intake-title")).toHaveText("Advisor review needed");
+    await expect(dialog.getByText("This customer type needs advisor review before a draft can be prepared.")).toBeVisible();
+    await expect(dialog.getByRole("link", { name: "Download PDF" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Change customer type" }).click();
+    await expect(dialog.locator("#sla-intake-title")).toHaveText("Quick questions");
+  }
+  await dialog.getByRole("group", { name: "Customer type" }).getByRole("button", { name: "None of these", exact: true }).click();
+  await dialog.getByRole("group", { name: "How is your business set up?" }).getByRole("button", { name: "I own it myself", exact: true }).click();
+  await dialog.getByRole("group", { name: "Are you registered on Udyam as a micro or small business?" }).getByRole("button", { name: "No", exact: true }).click();
+  await dialog.getByRole("group", { name: "Will you handle any of these for UI Customer Co?" }).getByRole("button", { name: "None of these", exact: true }).click();
+  await dialog.getByRole("group", { name: "Has the customer asked for a deposit or bank guarantee?" }).getByRole("button", { name: "No", exact: true }).click();
+  await expectCardsFit();
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.locator("#sla-intake-title")).toHaveText("Money & contact");
+  await expectCardsFit();
+  await capture(page, info, "sla-form-money-contact");
+
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(dialog.locator("#sla-intake-title")).toHaveText("Days & hours");
+  await expectCardsFit();
+  await expect(dialog.getByRole("combobox", { name: /Support hours/ })).toHaveCount(0);
+  await expect(dialog.getByRole("combobox")).toHaveCount(4);
+  await expect(dialog.getByText(/When (?:is help available\?|can they get help\?)/i)).toHaveCount(0);
+  await expect(dialog.getByRole("list", { name: "SLA intake steps" }).getByText("Your promises", { exact: true })).toHaveCount(0);
+  await capture(page, info, "sla-form-days-hours");
+  for (const name of ["Service hours: from day", "Service hours: to day", "Service hours: from time", "Service hours: to time"]) {
+    const field = dialog.getByRole("combobox", { name });
+    await expect(field).toHaveValue("");
+    await expect(field).toHaveCSS("appearance", "none");
+  }
+  const select = (name: string, value: string) => dialog.getByRole("combobox", { name }).selectOption(value);
+  await select("Service hours: from day", "Monday");
+  await select("Service hours: to day", "Sunday");
+  await select("Service hours: from time", "1");
+  await select("Service hours: to time", "24");
+  const createDraft = dialog.getByRole("button", { name: "Create my draft", exact: true });
+  await expect(createDraft).toBeEnabled();
+  await createDraft.click();
+
+  await expect(dialog.locator("#sla-intake-title")).toHaveText("Your draft");
+  await expect(dialog.getByRole("heading", { level: 3, name: "Your draft", exact: true })).toBeVisible();
+  await expect(dialog.getByText(/local preview.*not saved to Done/i)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  const previewPages = dialog.locator('article[aria-label="Preliminary Service Level Agreement"] svg');
+  await expect(previewPages.first()).toBeVisible();
+  const previewText = () => previewPages.evaluateAll((pages) => pages.map((page) => page.textContent ?? "").join(" "));
+  await expect.poll(previewText).toContain("UI Provider Studio");
+  await expect.poll(previewText).toContain("monthly software support for the customer");
+  await expect.poll(previewText).toContain("Mon–Sun, 1 am–12 midnight IST");
+  await expect.poll(previewText).toContain("Work category: SaaS");
+  await expect.poll(previewText).not.toMatch(/support hours|uptime commitment|P1 response|P2 response|reply within|fix within/i);
+  await expect.poll(previewText).toContain("Your Udyam registration: No");
+  await expect.poll(previewText).toContain("A claim by UI Customer Co can reach your personal assets");
+  const riskPanel = dialog.getByRole("complementary", { name: "Risks to check before signing" });
+  await expect(riskPanel.getByRole("heading", { name: "Things to check before you sign" })).toBeVisible();
+  await expect(riskPanel.getByText("A claim by UI Customer Co can reach your personal assets")).toBeVisible();
 });

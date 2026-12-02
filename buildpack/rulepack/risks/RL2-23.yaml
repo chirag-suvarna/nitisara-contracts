@@ -1,5 +1,5 @@
 id: RL2-23
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: If your customer becomes insolvent, you stand near the back
 shown_to: provider billing a company after the work, with ₹2 lakh or more at risk.
 trigger: role == 'provider' && customer_is_company && billing_timing == 'after_period' && credit_exposure >= 200000.0

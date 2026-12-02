@@ -1,103 +1,134 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { CATEGORIES, type CatalogSort, countLine, filterTemplates, tagLabel } from "@/lib/contracts/catalog";
-import type { PublicContract } from "@/lib/contracts/records";
+import { CATEGORIES, type CatalogSort, filterTemplates, formatUses, tagLabel } from "@/lib/contracts/catalog";
 import type { ContractTemplate } from "@/lib/contracts/types";
 
 import { Icon } from "./icons";
 import { ContractThumbnail } from "./contract-thumbnail";
 import styles from "./templates-view.module.css";
+import skeletons from "./workspace-skeletons.module.css";
+
+const FIRST_BATCH = 6;
+const NEXT_BATCH = 3;
 
 const SORTS: { value: CatalogSort; label: string }[] = [
-  { value: "popular", label: "Most popular" },
+  { value: "recommended", label: "Recommended" },
+  { value: "newest", label: "Newest first" },
+  { value: "quick", label: "Quickest to fill" },
+  { value: "popular", label: "Most generated" },
   { value: "az", label: "Name · A to Z" },
   { value: "za", label: "Name · Z to A" },
-  { value: "quick", label: "Quickest to fill" },
-  { value: "pages-asc", label: "Fewest pages" },
-  { value: "pages-desc", label: "Most pages" },
-  { value: "newest", label: "Newest first" },
 ];
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function TemplatesView({
   templates,
-  plain,
-  onPlain,
-  onOpen, onPreview, contracts,
-  contractStat,
+  onOpen,
+  onPreview,
   riskReviewAvailable,
+  signedIn,
+  loading = false,
+  active = true,
 }: {
   templates: readonly ContractTemplate[];
-  plain: boolean;
-  onPlain: (value: boolean) => void;
   onOpen: (template: ContractTemplate) => void;
   onPreview: (template: ContractTemplate) => void;
-  contracts: readonly PublicContract[];
-  contractStat: string;
   riskReviewAvailable: boolean;
+  signedIn: boolean;
+  loading?: boolean;
+  active?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<string>("All");
-  const [sort, setSort] = useState<CatalogSort>("popular");
-  const counts = useMemo(() => {
-    const uses = new Map<string, number>();
-    for (const contract of contracts) uses.set(contract.templateId, (uses.get(contract.templateId) ?? 0) + 1);
-    return uses;
-  }, [contracts]);
-  const limited = Number(contractStat) > contracts.length;
+  const [settledQuery, setSettledQuery] = useState("");
+  const [cat, setCat] = useState("All");
+  const [sort, setSort] = useState<CatalogSort>("recommended");
+  const [firstBatchLoading, setFirstBatchLoading] = useState(true);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSettledQuery(query), 260);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+
   const shown = useMemo(
-    () => filterTemplates(templates, { cat, q: query, sort }),
-    [templates, cat, query, sort],
+    () => filterTemplates(templates, { cat, q: settledQuery, sort }),
+    [templates, cat, settledQuery, sort],
   );
   const availableCategories = CATEGORIES.filter((category) => category === "All" || templates.some((item) => item.cat === category));
+  const categoryCount = (category: string) => category === "All"
+    ? templates.length
+    : templates.filter((item) => item.cat === category).length;
+
+  useEffect(() => {
+    if (!active) return;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setVisibleCount(0);
+    if (!shown.length) {
+      setFirstBatchLoading(false);
+      return;
+    }
+
+    setFirstBatchLoading(true);
+    const timeout = window.setTimeout(() => {
+      setVisibleCount(Math.min(FIRST_BATCH, shown.length));
+      setFirstBatchLoading(false);
+    }, reducedMotion ? 0 : 620);
+    return () => window.clearTimeout(timeout);
+  }, [active, reducedMotion, shown]);
+
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!active || loading || firstBatchLoading || visibleCount >= shown.length || !target) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisibleCount(shown.length);
+      return;
+    }
+
+    let timeout = 0;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || loadingMoreRef.current) return;
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      observer.disconnect();
+      timeout = window.setTimeout(() => {
+        setVisibleCount((count) => Math.min(count + NEXT_BATCH, shown.length));
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        timeout = 0;
+      }, reducedMotion ? 60 : 650);
+    }, { rootMargin: "420px 0px" });
+    observer.observe(target);
+
+    return () => {
+      observer.disconnect();
+      if (timeout) window.clearTimeout(timeout);
+      loadingMoreRef.current = false;
+    };
+  }, [active, firstBatchLoading, loading, reducedMotion, shown.length, visibleCount]);
+
+  const busy = loading || firstBatchLoading;
+  const skeletonCount = shown.length ? Math.min(FIRST_BATCH, shown.length) : FIRST_BATCH;
+  const visibleTemplates = shown.slice(0, visibleCount);
 
   return (
-    <section aria-labelledby="templates-heading" className={styles.catalogue}>
-      <header className={styles.hero}>
-        <div>
-          <p className={styles.kicker}>
-            <span><Icon name="bolt" /></span>
-            Service agreements, made clearer
-          </p>
-          <h1 id="templates-heading">{riskReviewAvailable ? <>Describe the deal.<br />See the agreement take shape.</> : "Explore the service agreement."}</h1>
-          <p className={styles.lede}>
-            {riskReviewAvailable
-              ? "Start with the service level agreement. Set out the work and commercial terms in one paragraph, confirm your terms, and see a preliminary risk review."
-              : "Preview the supplied service level agreement. The paragraph risk review is waiting for legal sign-off; drafting and delivery are not active."}
-          </p>
-          <ul className={styles.stats}>
-            <li><strong>{templates.length}</strong><span>{templates.length === 1 ? "Agreement" : "Agreements"}</span></li>
-            <li><strong>{availableCategories.length - 1}</strong><span>{availableCategories.length === 2 ? "Category" : "Categories"}</span></li>
-            <li><strong>{contractStat}</strong><span>Contracts generated</span></li>
-          </ul>
-        </div>
-        <div className={styles.heroSide}>
-          <WeeklyChart contracts={contracts} limited={limited} />
-          <div className={styles.preference}>
-            <div>
-              <label htmlFor="plain-toggle">Plain-language mode</label>
-              <span id="plain-description">
-                Readable text and risk explanations
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              id="plain-toggle"
-              aria-checked={plain}
-              aria-describedby="plain-description"
-              className={styles.switch}
-              onClick={() => onPlain(!plain)}
-            />
-          </div>
-        </div>
-      </header>
-
-      <div className={styles.toolbar}>
+    <section aria-labelledby="templates-heading" className={styles.catalogue} aria-busy={busy}>
+      <h1 className={styles.srOnly} id="templates-heading">Contract templates</h1>
+      <div className={styles.toolbar} role="search" aria-label="Search contract templates">
         <label className={styles.search}>
           <Icon name="search" />
           <input
@@ -105,15 +136,19 @@ export function TemplatesView({
             id="template-search"
             name="query"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => setQuery(event.currentTarget.value)}
             aria-label="Search contract templates"
-            placeholder="Search agreements — try “service levels”…"
+            placeholder="Search templates — try “nda”, “rent”, “fees”…"
             type="search"
           />
+          {query && <button type="button" className={styles.searchClear} aria-label="Clear template search"
+            onClick={() => { setQuery(""); setSettledQuery(""); searchInput.current?.focus(); }}><Icon name="close" /></button>}
         </label>
         <label className={styles.sort}>
-          <span aria-hidden="true">Sort</span>
-          <select id="template-sort" name="sort" value={sort} aria-label="Sort templates" onChange={(event) => setSort(event.target.value as CatalogSort)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m3 8 4-4 4 4M7 4v16m14-4-4 4-4-4m4 4V4" />
+          </svg>
+          <select id="template-sort" name="sort" value={sort} aria-label="Sort templates" onChange={(event) => setSort(event.currentTarget.value as CatalogSort)}>
             {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
@@ -122,117 +157,92 @@ export function TemplatesView({
       <div className={styles.chips} role="group" aria-label="Filter by category">
         {availableCategories.map((item) => (
           <button key={item} type="button" aria-pressed={cat === item} onClick={() => setCat(item)}>
-            {item}
+            {item}<span className={styles.chipCount}>{categoryCount(item)}</span>
           </button>
         ))}
       </div>
-      <p className={styles.count} role="status">{countLine(shown.length, templates.length, cat, query)}</p>
-      {shown.length === 0 ? (
+
+      {busy ? <div className={`${styles.grid} ${styles.skeletonGrid}`} role="status" aria-label="Loading contract templates" aria-busy="true">
+        {Array.from({ length: skeletonCount }, (_, index) => <TemplateSkeleton key={index} />)}
+      </div> : shown.length === 0 ? (
         <div className={styles.empty}>
           <span className={styles.emptyIcon}><Icon name="search" /></span>
-          <h2>No contracts match that search</h2>
-          <p>Try a shorter word or clear the filters to see the available agreement.</p>
-          <button
-            type="button"
-            className={styles.reset}
-            onClick={() => {
-              setQuery("");
-              setCat("All");
-              searchInput.current?.focus();
-            }}
-          >
-            Show all contracts
-          </button>
+          <h2>{templates.length ? "Nothing matches that." : "No templates are available yet."}</h2>
+          <p>{templates.length ? "Try a shorter word, or clear the search and filters." : "Try again shortly, or contact your administrator."}</p>
+          <button type="button" className={styles.reset} onClick={() => {
+            setQuery("");
+            setSettledQuery("");
+            setCat("All");
+            searchInput.current?.focus();
+          }}>Clear search &amp; filters</button>
         </div>
       ) : (
-        <div className={styles.grid}>
-          {shown.map((template) => <TemplateCard key={template.id} template={template} onOpen={onOpen} onPreview={onPreview} riskReviewAvailable={riskReviewAvailable} count={counts.get(template.id) ?? 0} limited={limited} />)}
-        </div>
+        <>
+          <div className={styles.grid}>
+            {visibleTemplates.map((template, index) => <TemplateCard key={template.id} index={index} template={template}
+              onOpen={onOpen} onPreview={onPreview} riskReviewAvailable={riskReviewAvailable} signedIn={signedIn} />)}
+            {loadingMore ? Array.from({ length: Math.min(NEXT_BATCH, shown.length - visibleCount) }, (_, index) => <TemplateSkeleton key={`loading-${visibleCount}-${index}`} />) : null}
+          </div>
+          <div className={styles.sentinel} ref={sentinel} aria-hidden="true" />
+          <p className={styles.loadNote} aria-live="polite">
+            {loadingMore ? "Loading more templates…" : visibleCount < shown.length ? `Showing ${visibleCount} of ${shown.length} — scroll for more` : ""}
+          </p>
+        </>
       )}
     </section>
   );
 }
 
-function WeeklyChart({ contracts, limited }: { contracts: readonly PublicContract[]; limited: boolean }) {
-  const start = new Date();
-  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  const days = DAYS.map(() => 0);
-  const names = new Map<string, number>();
-  for (const item of contracts) {
-    const date = new Date(item.createdAt);
-    if (!(date >= start && date < end)) continue;
-    days[(date.getDay() + 6) % 7]++;
-    names.set(item.templateName, (names.get(item.templateName) ?? 0) + 1);
-  }
-  const max = Math.max(1, ...days);
-  const points = days.map((value, i) => `${i * 50},${68 - 60 * value / max}`).join(" ");
-  const leaders = Array.from(names).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
-  return <>
-    <div className={styles.chartHead}><h2 className={styles.chartHeading}>Most generated this week</h2>
-      <span>{leaders.join(" · ") || "No activity yet"}</span></div>
-    <svg className={styles.chart} viewBox="0 0 300 74" preserveAspectRatio="none" role="img"
-      aria-label={days.map((count, index) => `${DAYS[index]}: ${count}`).join(", ")}>
-      <defs><linearGradient id="week-fill" x2="0" y2="1"><stop stopColor="var(--accent)" stopOpacity=".28" />
-        <stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></linearGradient></defs>
-      <polygon points={`0,74 ${points} 300,74`} fill="url(#week-fill)" />
-      <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" />
-    </svg>
-    <div className={styles.days} aria-hidden="true">{DAYS.map((day) => <span key={day}>{day}</span>)}</div>
-    {limited && <small>Counts use the latest {contracts.length} contracts.</small>}
-  </>;
+function TemplateSkeleton() {
+  return <div className={skeletons.card} aria-hidden="true">
+    <div className={`${skeletons.shimmer} ${skeletons.cardPreview}`} />
+    <div className={skeletons.cardBody}>
+      <i className={`${skeletons.shimmer} ${skeletons.pill}`} />
+      <i className={`${skeletons.shimmer} ${skeletons.cardTitle}`} />
+      <i className={`${skeletons.shimmer} ${skeletons.cardLine}`} />
+      <i className={`${skeletons.shimmer} ${skeletons.cardLineShort}`} />
+      <i className={`${skeletons.shimmer} ${skeletons.cardButton}`} />
+    </div>
+  </div>;
 }
 
-function TemplateCard({
-  template,
-  onOpen, onPreview, riskReviewAvailable, count, limited,
-}: {
+function TemplateCard({ template, index, onOpen, onPreview, riskReviewAvailable, signedIn }: {
   template: ContractTemplate;
+  index: number;
   onPreview: (template: ContractTemplate) => void;
   riskReviewAvailable: boolean;
-  count: number;
-  limited: boolean;
+  signedIn: boolean;
   onOpen: (template: ContractTemplate) => void;
 }) {
   const tag = tagLabel(template.tag);
+  const draftLabel = signedIn ? "Fill in details" : "Log in to draft";
 
   return (
-    <article className={styles.card}>
-      <button
-        type="button"
-        className={styles.preview}
-        style={{ backgroundColor: template.bg }}
-        aria-label={template.id === "service-level-agreement" ? `Fill in details for ${template.name}` : `Preview ${template.name}`}
-        onClick={() => template.id === "service-level-agreement" ? onOpen(template) : onPreview(template)}
-      >
+    <article className={styles.card} style={{ animationDelay: `${Math.min(index * 60, 360)}ms` }}>
+      <button type="button" className={styles.preview} style={{ backgroundColor: template.bg }}
+        aria-label={template.id === "service-level-agreement" ? `Open ${template.name}` : `Preview ${template.name}`}
+        onClick={() => template.id === "service-level-agreement" ? onOpen(template) : onPreview(template)}>
         <ContractThumbnail template={template} title={template.name} />
       </button>
       <div className={styles.cardBody}>
-        <div className={styles.tags}>
-          {tag ? <span data-tag={template.tag}>{tag}</span> : null}
-          <span>{template.cat}</span>
-        </div>
+        <div className={styles.tags}>{tag ? <span data-tag={template.tag}>{tag}</span> : null}<span>{template.cat}</span></div>
         <h2>{template.name}</h2>
         <p className={styles.description}>{template.desc || "Start with a general agreement and add your own terms."}</p>
         <div className={styles.details}>
-          {template.pages > 0 ? <span><Icon name="templates" />{template.pages} pages</span> : null}
           <span><Icon name="clock" />~{template.mins} min to fill</span>
-          <span><Icon name="users" />{count}{limited ? "+" : ""} generated</span>
+          <span><Icon name="users" />{formatUses(template.uses)} generated</span>
         </div>
-        <button
-          type="button"
-          className={styles.generate}
+        <button type="button" className={styles.generate}
           aria-label={template.id === "service-level-agreement"
-            ? riskReviewAvailable ? `Fill in details for ${template.name}` : `Risk review awaiting sign-off for ${template.name}`
+            ? riskReviewAvailable ? `${draftLabel} for ${template.name}` : `Review awaiting sign-off for ${template.name}`
+            : !signedIn && riskReviewAvailable ? `Log in to draft ${template.name}`
             : riskReviewAvailable ? `Generate contract for ${template.name}` : `Preview agreement for ${template.name}`}
           onClick={() => template.id === "service-level-agreement"
             ? onOpen(template)
-            : riskReviewAvailable ? onOpen(template) : onPreview(template)}
-        >
+            : riskReviewAvailable ? onOpen(template) : onPreview(template)}>
           {template.id === "service-level-agreement"
-            ? riskReviewAvailable ? "Fill in details" : "Review awaiting sign-off"
+            ? "Fill in details"
+            : !signedIn && riskReviewAvailable ? "Log in to draft"
             : riskReviewAvailable ? "Start agreement" : "Preview agreement"}
         </button>
       </div>

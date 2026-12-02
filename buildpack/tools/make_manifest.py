@@ -6,9 +6,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 PACK = ROOT / "rulepack"
+PACK_VERSION = yaml.safe_load((PACK / "values.yaml").read_text())["pack_version"]
 files = sorted(str(p.relative_to(PACK)) for p in PACK.rglob("*.yaml") if p.name != "manifest.yaml") + ["sla/template.md"]
 man = {
-    "pack_version": "1.0.0",
+    "pack_version": PACK_VERSION,
     "released_on": "2026-11-07",
     "status": "draft, not for production until signed_off_by is set",
     "content_sources": [

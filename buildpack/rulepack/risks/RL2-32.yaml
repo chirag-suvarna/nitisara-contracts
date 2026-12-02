@@ -1,5 +1,5 @@
 id: RL2-32
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: No one has promised to cover you against third-party claims
 shown_to: customer of creative, tech or consulting work, or with the provider's staff on site.
 trigger: role == 'customer' && (category in ['software', 'agency', 'consulting', 'saas'] || onsite)

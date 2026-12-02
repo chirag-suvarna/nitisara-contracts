@@ -1,5 +1,5 @@
 id: RL2-17
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Contract workers in your core business
 shown_to: customer, for staffing or BPO work that is core to its business.
 trigger: role == 'customer' && category in ['staffing', 'bpo'] && core_activity

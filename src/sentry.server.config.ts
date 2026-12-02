@@ -7,7 +7,7 @@ const options = sentryNodeOptions(process.env);
 if (options) {
   Sentry.init({
     ...options,
-    includeLocalVariables: true,
+    includeLocalVariables: false,
     enableLogs: true,
   });
 }

@@ -1,5 +1,5 @@
 id: RL2-20
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: 'Ending on notice: you get the notice period, not the rest of the term'
 shown_to: provider with a short notice period on a long term.
 trigger: role == 'provider' && termination_notice_days <= 30 && initial_term_months >= 12

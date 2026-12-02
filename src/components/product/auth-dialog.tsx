@@ -10,10 +10,14 @@ import { COUNTRIES } from "@/lib/contracts/countries";
 import { DOB_ERROR, validateDateOfBirth } from "@/lib/contracts/validate";
 import { defaultCountry, phoneError, searchCountries } from "@/lib/contracts/phone";
 import type { Viewer } from "@/lib/contracts/records";
-import { oauthOptions, type OAuthProvider } from "@/lib/auth/oauth-options";
+import { oauthOptions, providerRedirect, type OAuthProvider } from "@/lib/auth/oauth-options";
+import { openOAuthTab, type OAuthTab } from "@/lib/auth/oauth-tab";
 import { createClient } from "@/lib/supabase/client";
 
-import { apiJson, errorText } from "./client-api";
+import { AgreementSlides } from "@/components/seo/agreement-slides";
+import { WorkspaceField } from "@/components/seo/workspace-field";
+
+import { apiJson, errorText, SIGN_IN_INTENT, writeSessionJson } from "./client-api";
 import { Icon } from "./icons";
 import { useModal } from "./use-dialog";
 import styles from "./auth-dialog.module.css";
@@ -22,6 +26,7 @@ type Pane = "methods" | "email-code" | "phone" | "phone-code" | "profile";
 type PhoneChangeResend = { type: "phone_change"; phone: string };
 const OTP_CAPTCHA_ACTION = "auth_otp";
 const OTP_RESEND_SECONDS = 60;
+const CAPTCHA_TIMEOUT_MS = 20000;
 
 const METHODS: { provider: OAuthProvider; label: string }[] = [
   { provider: "google", label: "Google" },
@@ -30,11 +35,11 @@ const METHODS: { provider: OAuthProvider; label: string }[] = [
 ];
 
 const STEP = {
-  methods: [0, "Log in to your account"],
-  "email-code": [1, "Check your email"],
-  phone: [2, "Verify your mobile"],
-  "phone-code": [2, "Check your messages"],
-  profile: [3, "A few last details"],
+  methods: "Log in to your account",
+  "email-code": "Check your email",
+  phone: "Verify your mobile",
+  "phone-code": "Check your messages",
+  profile: "A few last details",
 } as const;
 
 const MONTHS = [
@@ -71,19 +76,32 @@ export function AuthDialog({
   open,
   onClose,
   onViewer,
+  purpose = "account",
+  embedded = false,
+  intent = null,
 }: {
   open: boolean;
   onClose: () => void;
   onViewer: (viewer: Viewer) => void;
+  purpose?: "draft" | "account";
+  /** Draw the form on the page field. No dialog and no panel. */
+  embedded?: boolean;
+  intent?: string | null;
 }) {
   const ref = useModal(open);
   const router = useRouter();
   const focusRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const countryPicker = useRef<HTMLDetailsElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const sessionChanged = useRef(false);
+  const oauthWindowRef = useRef<OAuthTab | null>(null);
+  const oauthFocusHandler = useRef<(() => void) | null>(null);
   const captchaToken = useRef<string | null>(null);
+  const captchaResolve = useRef<((ok: boolean) => void) | null>(null);
+  const captchaTimeout = useRef<number | null>(null);
   const [pane, setPane] = useState<Pane>("methods");
+  const [contactMethod, setContactMethod] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [phone, setPhone] = useState("");
@@ -97,12 +115,17 @@ export function AuthDialog({
   const [error, setError] = useState("");
   const [invalidField, setInvalidField] = useState<"dob" | "phone" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [oauthProvider, setOauthProvider] = useState<OAuthProvider | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
+  const [checking, setChecking] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [clock, setClock] = useState(0);
   const [resent, setResent] = useState(false);
   const profileCheckNext = useRef<"phone" | "profile" | null>(null);
+  const contactMethodTouched = useRef(false);
+  const phoneCodeFromMethods = useRef(false);
+  const openedFocus = useRef(false);
 
   const siteKey = turnstileSiteKey(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY, OTP_CAPTCHA_ACTION);
   const country = COUNTRIES.find((item) => item.name === countryName) ?? defaultCountry();
@@ -115,15 +138,78 @@ export function AuthDialog({
   const years: number[] = [];
   for (let value = newestYear; value >= oldestYear; value -= 1) years.push(value);
 
-  const updateCaptcha = useCallback((token: string | null) => {
-    captchaToken.current = token;
+  const finishCaptcha = useCallback((ok: boolean) => {
+    const resolve = captchaResolve.current;
+    captchaResolve.current = null;
+    if (captchaTimeout.current !== null) {
+      window.clearTimeout(captchaTimeout.current);
+      captchaTimeout.current = null;
+    }
+    if (!ok) {
+      captchaToken.current = null;
+      setChecking(false);
+    }
+    resolve?.(ok);
   }, []);
+
+  const updateCaptcha = useCallback((token: string | null) => {
+    if (!token) {
+      captchaToken.current = null;
+      return;
+    }
+    captchaToken.current = token;
+    if (captchaResolve.current) finishCaptcha(true);
+  }, [finishCaptcha]);
+
+  const captchaFailed = useCallback(() => {
+    if (!captchaResolve.current) return;
+    setError("The security check failed to load. Reload the page to try again.");
+    finishCaptcha(false);
+  }, [finishCaptcha]);
+
+  function waitForCaptcha(): Promise<boolean> {
+    const captcha = otpCaptchaOptions(siteKey, captchaToken.current, process.env.NODE_ENV);
+    if (captcha === "unavailable") {
+      setError("The security check is unavailable right now.");
+      return Promise.resolve(false);
+    }
+    if (captcha !== "required") return Promise.resolve(true);
+    if (captchaResolve.current) return Promise.resolve(false);
+    setChecking(true);
+    return new Promise((resolve) => {
+      captchaResolve.current = resolve;
+      captchaTimeout.current = window.setTimeout(() => {
+        captchaTimeout.current = null;
+        if (!captchaResolve.current) return;
+        setError("The security check is unavailable right now.");
+        finishCaptcha(false);
+      }, CAPTCHA_TIMEOUT_MS);
+    });
+  }
+
+  useEffect(() => {
+    if (!embedded || !intent) return;
+    writeSessionJson(SIGN_IN_INTENT, intent);
+  }, [embedded, intent]);
 
   useEffect(() => {
     if (!open) return;
+    if (busy || oauthProvider || checking) {
+      titleRef.current?.focus();
+      return;
+    }
+    if (pane === "methods" && contactMethodTouched.current) {
+      (contactMethod === "phone" ? focusRef : emailInputRef).current?.focus();
+      return;
+    }
+    if (embedded && pane === "methods" && !openedFocus.current) {
+      openedFocus.current = true;
+      return;
+    }
+    openedFocus.current = true;
     if (pane === "methods") titleRef.current?.focus();
     else focusRef.current?.focus();
-  }, [open, pane]);
+  }, [open, pane, embedded, busy, oauthProvider, checking, contactMethod]);
 
   useEffect(() => {
     if (!open || !codePane || !resendSeconds) return;
@@ -131,11 +217,30 @@ export function AuthDialog({
     return () => window.clearTimeout(timer);
   }, [open, codePane, resendSeconds, clock]);
 
+  useEffect(() => () => {
+    if (oauthFocusHandler.current) window.removeEventListener("focus", oauthFocusHandler.current);
+    const oauthWindow = oauthWindowRef.current;
+    if (oauthWindow && !oauthWindow.closed) oauthWindow.close();
+  }, []);
+
+  function clearOAuthWatch() {
+    if (oauthFocusHandler.current) window.removeEventListener("focus", oauthFocusHandler.current);
+    oauthFocusHandler.current = null;
+    oauthWindowRef.current = null;
+  }
+
   function resetAndClose() {
+    finishCaptcha(false);
+    const oauthWindow = oauthWindowRef.current;
+    if (oauthWindow && !oauthWindow.closed) oauthWindow.close();
+    clearOAuthWatch();
     setPane("methods");
+    setContactMethod("email");
     setError("");
     setInvalidField(null);
     setBusy(false);
+    setChecking(false);
+    setOauthProvider(null);
     setEmailVerified(false);
     setCode("");
     setEmail("");
@@ -150,6 +255,8 @@ export function AuthDialog({
     setResendAt(0);
     setResent(false);
     profileCheckNext.current = null;
+    contactMethodTouched.current = false;
+    phoneCodeFromMethods.current = false;
     onClose();
     if (sessionChanged.current) {
       sessionChanged.current = false;
@@ -172,25 +279,31 @@ export function AuthDialog({
 
   async function requestOtp(credentials: SignInWithPasswordlessCredentials | PhoneChangeResend) {
     if (busy) return false;
-    const client = await browserClient();
-    if (!client) return false;
     const captcha = otpCaptchaOptions(siteKey, captchaToken.current, process.env.NODE_ENV);
-    if (captcha === "unavailable") {
-      setError("The security check is unavailable right now.");
+    captchaToken.current = null;
+    if (captcha === "unavailable" || captcha === "required") {
+      setChecking(false);
+      setError(captcha === "unavailable"
+        ? "The security check is unavailable right now."
+        : "Complete the security check before requesting a code.");
       return false;
     }
-    if (captcha === "required") {
-      setError("Complete the security check before requesting a code.");
-      return false;
-    }
-
-    updateCaptcha(null);
     setBusy(true);
+    const client = await browserClient();
+    if (!client) {
+      setBusy(false);
+      setChecking(false);
+      return false;
+    }
+    let advance = false;
     try {
       const { error: authError } = "type" in credentials
         ? await client.auth.resend({ ...credentials, options: captcha })
         : await client.auth.signInWithOtp({ ...credentials, options: { ...credentials.options, ...captcha } });
-      if (!authError) return true;
+      if (!authError) {
+        advance = true;
+        return true;
+      }
       setError(authError.code === "captcha_failed"
         ? "The security check could not be verified. Complete a new check and try again."
         : authError.message);
@@ -199,8 +312,9 @@ export function AuthDialog({
       setError("The code could not be requested. Try again.");
       return false;
     } finally {
-      setBusy(false);
-      // Replace the widget so any retry starts with a fresh single-use token.
+      setChecking(false);
+      // Stay on the loading state until the caller shows the next step.
+      if (!advance) setBusy(false);
       if (siteKey) setCaptchaAttempt((attempt) => attempt + 1);
     }
   }
@@ -220,9 +334,11 @@ export function AuthDialog({
   async function sendEmail(event: FormEvent) {
     event.preventDefault();
     setError("");
+    if (!await waitForCaptcha()) return;
     if (!await requestEmailOtp()) return;
     markOtpSent(false);
     setPane("email-code");
+    setBusy(false);
   }
 
   async function verifyCode(input: VerifyOtpParams, next: "phone" | "profile", checkExisting: boolean) {
@@ -309,19 +425,22 @@ export function AuthDialog({
         const { error: authError } = await client.auth.updateUser({ phone: phoneNumber });
         if (authError) {
           setError(authError.message);
+          setBusy(false);
           return;
         }
       } catch {
         setError("The code could not be requested. Try again.");
-        return;
-      } finally {
         setBusy(false);
+        return;
       }
-    } else if (!await requestOtp({ phone: phoneNumber })) {
-      return;
+    } else {
+      if (!await waitForCaptcha()) return;
+      if (!await requestOtp({ phone: phoneNumber })) return;
     }
     markOtpSent(false);
+    phoneCodeFromMethods.current = pane === "methods";
     setPane("phone-code");
+    setBusy(false);
   }
 
   async function verifyPhone(event: FormEvent) {
@@ -334,32 +453,123 @@ export function AuthDialog({
   }
 
   async function resendCode() {
-    if (busy || !codePane || resendSeconds) return;
+    if (busy || checking || !codePane || resendSeconds) return;
     setError("");
     setResent(false);
+    if (!await waitForCaptcha()) return;
     const sent = pane === "email-code" ? await requestEmailOtp()
       : await requestOtp(emailVerified ? { type: "phone_change", phone: phoneNumber } : { phone: phoneNumber });
     if (sent) {
       markOtpSent(true);
+      setBusy(false);
       focusRef.current?.focus();
     }
   }
 
   async function startOAuth(provider: OAuthProvider) {
+    if (busy || oauthProvider) return;
     setError("");
+    if (!browserProps()) {
+      setError("Sign-in is unavailable right now.");
+      return;
+    }
+    const oauthWindow = openOAuthTab((url, target) => window.open(url, target));
+    if (!oauthWindow) {
+      setError("Allow pop-ups to continue with this provider.");
+      return;
+    }
+    oauthWindowRef.current = oauthWindow;
+    setOauthProvider(provider);
     const client = await browserClient();
-    if (!client) return;
-    setBusy(true);
+    if (!client) {
+      if (!oauthWindow.closed) oauthWindow.close();
+      clearOAuthWatch();
+      setOauthProvider(null);
+      return;
+    }
     try {
-      const { error: authError } = await client.auth.signInWithOAuth({
+      const { data, error: authError } = await client.auth.signInWithOAuth({
         provider,
-        options: oauthOptions(provider, `${window.location.origin}/auth/callback`),
+        options: { ...oauthOptions(provider, `${window.location.origin}/auth/callback`), skipBrowserRedirect: true },
       });
-      if (authError) setError(authError.message);
+      if (authError || !data.url) {
+        if (!oauthWindow.closed) oauthWindow.close();
+        clearOAuthWatch();
+        setOauthProvider(null);
+        setError(authError?.message || "Sign-in did not finish. Try again.");
+        return;
+      }
+      const response = await fetch(data.url, { redirect: "manual" });
+      if (providerRedirect({
+        type: response.type,
+        ok: response.ok,
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+      })) {
+        if (oauthWindow.closed) {
+          clearOAuthWatch();
+          setOauthProvider(null);
+          setError("The sign-in window was closed. Try again.");
+          return;
+        }
+        oauthWindow.location.assign(data.url);
+        const handleOAuthReturn = () => {
+          let callbackUrl: URL | null = null;
+          if (!oauthWindow.closed) {
+            try {
+              callbackUrl = new URL(oauthWindow.location.href);
+              if (callbackUrl.origin !== window.location.origin) return;
+            } catch {
+              return;
+            }
+            oauthWindow.close();
+          }
+          clearOAuthWatch();
+          if (callbackUrl?.searchParams.get("auth") === "error") {
+            setOauthProvider(null);
+            setError("Sign-in did not finish. Try again.");
+            return;
+          }
+          sessionChanged.current = true;
+          profileCheckNext.current = "profile";
+          setOauthProvider(null);
+          setBusy(true);
+          setError("");
+          void (async () => {
+            try {
+              const profile = await apiJson<{ viewer: Viewer }>("/api/v1/profile");
+              if (!profile.ok) {
+                setError("Your sign-in finished, but your profile could not be checked. Retry before continuing.");
+                return;
+              }
+              profileCheckNext.current = null;
+              sessionChanged.current = true;
+              if (profile.data.viewer.profileComplete) {
+                onViewer(profile.data.viewer);
+                resetAndClose();
+                return;
+              }
+              setPane("profile");
+            } catch {
+              setError("Your sign-in finished, but your profile could not be checked. Retry before continuing.");
+            } finally {
+              setBusy(false);
+            }
+          })();
+        };
+        oauthFocusHandler.current = handleOAuthReturn;
+        window.addEventListener("focus", handleOAuthReturn);
+        return;
+      }
+      if (!oauthWindow.closed) oauthWindow.close();
+      clearOAuthWatch();
+      setOauthProvider(null);
+      setError("That sign-in method is unavailable right now.");
     } catch {
+      if (!oauthWindow.closed) oauthWindow.close();
+      clearOAuthWatch();
+      setOauthProvider(null);
       setError("Sign-in did not finish. Try again.");
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -403,41 +613,114 @@ export function AuthDialog({
 
   const days = Array.from({ length: 31 }, (_, index) => String(index + 1));
   const matchingCountries = searchCountries(countrySearch);
-  const [step, title] = STEP[pane];
+  const title = STEP[pane];
+  const methodPhoneEntry = pane === "methods" && contactMethod === "phone";
+  const showPhoneField = pane === "phone" || methodPhoneEntry;
+  const phoneRequired = pane === "phone" || methodPhoneEntry;
+  const working = busy || checking || oauthProvider !== null;
+  const loadingLabel = oauthProvider
+    ? `Continuing with ${METHODS.find((item) => item.provider === oauthProvider)?.label ?? "your provider"}`
+    : profileCheckNext.current
+      ? "Checking your profile"
+      : checking
+        ? "Sending your code"
+        : codePane
+          ? "Checking the code"
+          : pane === "profile"
+            ? "Saving your profile"
+            : "Sending your code";
   const previousPane = pane === "email-code" || (pane === "phone" && !emailVerified)
     ? "methods"
-    : pane === "phone-code" ? "phone" : null;
-  const needsChallenge = pane === "methods" || (pane === "phone" && !emailVerified) || (codePane && resendSeconds === 0);
-  const otpChallenge = open && siteKey && browserProps() && needsChallenge ? (
-    <div className={styles.securityCheck}>
-      <TurnstileWidget key={`${pane}-${captchaAttempt}`} action={OTP_CAPTCHA_ACTION} siteKey={siteKey} onToken={updateCaptcha} />
+    : pane === "phone-code" ? phoneCodeFromMethods.current ? "methods" : "phone" : null;
+  const phoneField = showPhoneField ? (
+    <div className={styles.phoneRow} data-testid="phone-control">
+      <div className={styles.countryField}>
+        <span className={styles.visuallyHidden}>Country code</span>
+        <details ref={countryPicker} className={styles.countryPicker} onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) countryPicker.current?.removeAttribute("open");
+        }} onKeyDown={(event) => {
+          if (event.key === "Escape") { countryPicker.current?.removeAttribute("open"); event.stopPropagation(); }
+        }}>
+          <summary aria-label={`Country code — ${country.name}, ${country.code}. Tap to change country`}>
+            <span aria-hidden="true">{country.flag}</span>{country.code}<Icon name="chevron" />
+          </summary>
+          <div className={styles.countryMenu} data-testid="country-menu">
+            <label className={styles.countrySearch}>
+              <Icon name="search" />
+              <input type="search" aria-label="Search countries" placeholder="Search country or code…" value={countrySearch}
+                onChange={(event) => setCountrySearch(event.target.value)} />
+            </label>
+            <div className={styles.countryList} role="group" aria-label="Countries">
+              {matchingCountries.map((item) => <button type="button" key={item.name} disabled={busy} aria-current={item.name === country.name ? "true" : undefined}
+                onClick={() => {
+                  setCountryName(item.name);
+                  setCountrySearch("");
+                  countryPicker.current?.removeAttribute("open");
+                  focusRef.current?.focus({ preventScroll: true });
+                }}>
+                <span aria-hidden="true">{item.flag}</span><span>{item.name}</span><b>{item.code}</b>
+              </button>)}
+              {matchingCountries.length === 0 && <p>No countries match that search.</p>}
+            </div>
+          </div>
+        </details>
+      </div>
+      <label>
+        <span>Mobile number</span>
+        <input
+          ref={methodPhoneEntry || pane === "phone" ? focusRef : undefined}
+          inputMode="tel"
+          autoComplete="tel-national"
+          placeholder="Mobile number"
+          disabled={busy || oauthProvider !== null}
+          required={phoneRequired}
+          aria-invalid={invalidField === "phone"}
+          aria-describedby={invalidField === "phone" ? "auth-error" : undefined}
+          value={phone}
+          onChange={(event) => { setPhone(event.target.value); setInvalidField(null); setError(""); }}
+        />
+      </label>
     </div>
   ) : null;
-
-  return (
-    <dialog
-      ref={ref}
-      className={styles.dialog}
-      aria-labelledby="auth-title"
-      aria-describedby="auth-description"
-      onCancel={(event) => { if (busy) event.preventDefault(); }}
-      onClose={() => {
-        if (open) resetAndClose();
-      }}
-    >
-      <form className={styles.form} onSubmit={pane === "methods" ? sendEmail : pane === "email-code" ? verifyEmail : pane === "phone" ? sendPhone : pane === "phone-code" ? verifyPhone : saveProfile}>
-        {step > 0 && (emailVerified || pane === "email-code") ? (
-          <div className={styles.progress} aria-hidden="true">
-            {[0, 1, 2, 3].map((part) => <span key={part} data-step={part < step ? "done" : part === step ? "current" : undefined} />)}
+  const form = (
+      <form
+        className={embedded ? `${styles.form} ${styles.embedded}` : styles.form}
+        data-pane={pane}
+        data-contact-method={pane === "methods" ? contactMethod : undefined}
+        data-loading={working ? "true" : undefined}
+        aria-labelledby="auth-title"
+        aria-busy={working || undefined}
+        onSubmit={pane === "methods" ? contactMethod === "email" ? sendEmail : sendPhone : pane === "email-code" ? verifyEmail : pane === "phone" ? sendPhone : pane === "phone-code" ? verifyPhone : saveProfile}
+      >
+        {embedded ? null : (
+          <button className={styles.close} type="button" aria-label="Close sign in" disabled={working} onClick={resetAndClose}>
+            <Icon name="close" />
+          </button>
+        )}
+        {working ? (
+          <div className={styles.loading} role="status" aria-live="polite">
+            <h2 id="auth-title" className={styles.visuallyHidden} ref={titleRef} tabIndex={-1}>{loadingLabel}</h2>
+            <span className={styles.loadingTextSkeleton} aria-hidden="true"><i /><i /></span>
+            {checking && siteKey ? (
+              <div className={styles.securityCheck}>
+                <TurnstileWidget
+                  key={`${pane}-${captchaAttempt}`}
+                  action={OTP_CAPTCHA_ACTION}
+                  siteKey={siteKey}
+                  onToken={updateCaptcha}
+                  onUnavailable={captchaFailed}
+                />
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        ) : (
+        <>
         <header className={styles.header}>
           {previousPane ? (
             <button
               className={styles.iconButton}
               type="button"
               aria-label="Back"
-              disabled={busy}
               onClick={() => {
                 setError("");
                 profileCheckNext.current = null;
@@ -449,56 +732,69 @@ export function AuthDialog({
             </button>
           ) : null}
           <h2 id="auth-title" ref={titleRef} tabIndex={-1}>{title}</h2>
-          <button className={styles.iconButton} type="button" aria-label="Close sign in" disabled={busy} onClick={resetAndClose}>×</button>
         </header>
         <p id="auth-description" className={styles.description}>
-          {pane === "methods" ? "Continue with a provider, mobile number, or email using a one-time code." : null}
+          {pane === "methods" ? contactMethod === "phone"
+            ? "Add your mobile number. We’ll send a 6-digit code to confirm it’s yours."
+            : purpose === "draft"
+              ? "Log in to draft this agreement. Nothing is generated until your account is open."
+              : "Continue with a provider, a mobile number, or email." : null}
           {pane === "email-code" ? <>Enter the 6-digit code sent to <strong>{email.trim()}</strong>. It expires in 10 minutes.</> : null}
-          {pane === "phone" ? "Add your mobile number — we’ll send a 6-digit code to confirm it’s yours." : null}
+          {pane === "phone" ? "Add your mobile number. We’ll send a 6-digit code to confirm it’s yours." : null}
           {pane === "phone-code" ? <>Enter the 6-digit code sent to <strong>{country.code} {digitsOf(phone)}</strong>. It expires in 10 minutes.</> : null}
-          {pane === "profile" ? "Tell us your name and date of birth — your name appears on your profile and contracts." : null}
+          {pane === "profile" ? "Tell us your name and date of birth. Your name appears on your profile and contracts." : null}
         </p>
         {error ? (
           <p id="auth-error" className={styles.error} role="alert">
             {error}
           </p>
         ) : null}
-        {busy ? <p role="status" aria-live="polite">Please wait…</p> : null}
-        {profileCheckNext.current && codePane ? <button type="button" className={styles.secondary} disabled={busy} onClick={() => void retryProfileCheck()}>Retry profile check</button> : null}
+        {profileCheckNext.current ? <button type="button" className={styles.secondary} onClick={() => void retryProfileCheck()}>Retry profile check</button> : null}
         {pane === "methods" ? (
           <>
             <div className={styles.providers}>
-              {METHODS.map(({ provider, label }) => (
-                <button className={styles.provider} type="button" key={provider} disabled={busy} onClick={() => void startOAuth(provider)}>
+              {METHODS.map(({ provider, label }) => {
+                const selected = oauthProvider === provider;
+                return (
+                <button className={styles.provider} type="button" key={provider} data-selected={selected || undefined} aria-pressed={selected} disabled={busy || oauthProvider !== null} onClick={() => void startOAuth(provider)}>
                   <ProviderMark provider={provider} />
                   Continue with {label}
-                  <span className={styles.chevron} aria-hidden="true">›</span>
                 </button>
-              ))}
-              <button className={styles.provider} type="button" disabled={busy} onClick={() => { setError(""); setPane("phone"); }}>
-                <Icon name="phone" />
-                Use a mobile number
-                <span className={styles.chevron} aria-hidden="true">›</span>
+                );
+              })}
+              <button className={styles.provider} type="button" data-selected={contactMethod === "phone" || undefined}
+                aria-pressed={contactMethod === "phone"} disabled={busy || oauthProvider !== null}
+                onClick={() => {
+                  contactMethodTouched.current = true;
+                  setError("");
+                  setInvalidField(null);
+                  setCountrySearch("");
+                  setContactMethod(contactMethod === "phone" ? "email" : "phone");
+                }}>
+                <Icon name={contactMethod === "phone" ? "mail" : "phone"} />
+                {contactMethod === "phone" ? "Use email instead" : "Use a mobile number"}
               </button>
             </div>
-            <p className={styles.divider}>or continue with email</p>
-            <label>
-              Email address
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                required
-                disabled={busy}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </label>
-            {otpChallenge}
-            <button className={styles.primary} type="submit" disabled={busy}>
-              Email me a code
+            <p className={styles.divider}>or</p>
+            {contactMethod === "email" ? (
+              <label className={styles.emailField}>
+                <span>Email address</span>
+                <input
+                  ref={emailInputRef}
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Email address"
+                  required
+                  disabled={busy || oauthProvider !== null}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </label>
+            ) : phoneField}
+            <button className={styles.primary} type="submit" disabled={busy || oauthProvider !== null}>
+              Continue
             </button>
           </>
         ) : null}
@@ -513,60 +809,17 @@ export function AuthDialog({
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" /></svg>
               </button>
             </div>
-            {otpChallenge}
             {resent ? <p className={styles.description} role="status">A new code was sent.</p> : null}
             <button className={styles.primary} type="submit" disabled={busy || Boolean(profileCheckNext.current)}>
-              {pane === "email-code" ? "Verify email" : "Verify mobile number"}
+              Continue
             </button>
           </>
         ) : null}
-        {pane === "phone" || pane === "profile" ? (
-          <div className={styles.phoneRow}>
-            <div className={styles.countryField}>
-              <span>Country code</span>
-              <details ref={countryPicker} className={styles.countryPicker} onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) countryPicker.current?.removeAttribute("open");
-              }} onKeyDown={(event) => {
-                if (event.key === "Escape") { countryPicker.current?.removeAttribute("open"); event.stopPropagation(); }
-              }}>
-                <summary aria-label={`Country code — ${country.name}, ${country.code}. Tap to change country`}>
-                  <span aria-hidden="true">{country.flag}</span>{country.code}<Icon name="chevron" />
-                </summary>
-                <div className={styles.countryMenu}>
-                  <input type="search" aria-label="Search countries" placeholder="Search country or code…" value={countrySearch}
-                    onChange={(event) => setCountrySearch(event.target.value)} />
-                  <div className={styles.countryList} role="group" aria-label="Countries">
-                    {matchingCountries.map((item) => <button type="button" key={item.name} disabled={busy} aria-current={item.name === country.name ? "true" : undefined}
-                      onClick={() => { setCountryName(item.name); setCountrySearch(""); countryPicker.current?.removeAttribute("open"); }}>
-                      <span aria-hidden="true">{item.flag}</span><span>{item.name}</span><b>{item.code}</b>
-                    </button>)}
-                    {matchingCountries.length === 0 && <p>No countries match that search.</p>}
-                  </div>
-                </div>
-              </details>
-            </div>
-            <label>
-              Mobile number
-              <input
-                ref={pane === "phone" ? focusRef : undefined}
-                inputMode="tel"
-                autoComplete="tel-national"
-                placeholder={country.ph}
-                disabled={busy}
-                required={pane === "phone"}
-                aria-invalid={invalidField === "phone"}
-                aria-describedby={invalidField === "phone" ? "auth-error" : undefined}
-                value={phone}
-                onChange={(event) => { setPhone(event.target.value); setInvalidField(null); setError(""); }}
-              />
-            </label>
-          </div>
-        ) : null}
+        {pane === "phone" ? phoneField : null}
         {pane === "phone" ? (
           <>
-            {otpChallenge}
             <button className={styles.primary} type="submit" disabled={busy}>
-              Text me a code
+              Continue
             </button>
             {emailVerified ? (
               <button
@@ -600,19 +853,6 @@ export function AuthDialog({
               <legend>Date of birth</legend>
               <div className={styles.birthRow}>
                 <label>
-                  Day
-                    <select autoComplete="bday-day" required value={day} aria-invalid={invalidField === "dob"}
-                      aria-describedby={invalidField === "dob" ? "auth-error" : undefined}
-                      onChange={(event) => { setDay(event.target.value); setInvalidField(null); setError(""); }}>
-                    <option value="">Day</option>
-                    {days.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
                   Month
                     <select autoComplete="bday-month" required value={month} aria-invalid={invalidField === "dob"}
                       aria-describedby={invalidField === "dob" ? "auth-error" : undefined}
@@ -621,6 +861,19 @@ export function AuthDialog({
                     {MONTHS.map((name, index) => (
                       <option key={name} value={String(index + 1).padStart(2, "0")}>
                         {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Day
+                    <select autoComplete="bday-day" required value={day} aria-invalid={invalidField === "dob"}
+                      aria-describedby={invalidField === "dob" ? "auth-error" : undefined}
+                      onChange={(event) => { setDay(event.target.value); setInvalidField(null); setError(""); }}>
+                    <option value="">Day</option>
+                    {days.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
                       </option>
                     ))}
                   </select>
@@ -645,7 +898,34 @@ export function AuthDialog({
             </button>
           </>
         ) : null}
+        </>
+        )}
       </form>
+  );
+
+  if (embedded) return form;
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      data-pane={pane}
+      aria-labelledby="auth-title"
+      aria-describedby={working || checking ? undefined : "auth-description"}
+      onCancel={(event) => { if (working) event.preventDefault(); }}
+      onClose={() => {
+        if (open) resetAndClose();
+      }}
+    >
+      <div className={styles.page}>
+        <aside className={styles.stage}>
+          <WorkspaceField caption="" />
+          <div className={styles.contract}>
+            <AgreementSlides />
+          </div>
+        </aside>
+        {form}
+      </div>
     </dialog>
   );
 }
@@ -653,7 +933,7 @@ export function AuthDialog({
 function OtpCode({ label, code, setCode, inputRef, disabled }: {
   label: string; code: string; setCode: (code: string) => void; inputRef: RefObject<HTMLInputElement | null>; disabled: boolean;
 }) {
-  return <label className={styles.otpCode}>{label}
+  return <label className={styles.otpCode}><span>{label}</span>
     <span className={styles.otpControl}>
       <input ref={inputRef} aria-label={label} inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}"
         required disabled={disabled} value={code} onChange={(event) => setCode(digitsOf(event.target.value).slice(0, 6))} />

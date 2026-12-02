@@ -8,11 +8,11 @@ const block = (tag: string): NodeSpec => ({
   content: "text*",
   attrs: {
     align: { default: "left", validate(value: unknown) {
-      if (value !== "left" && value !== "center") throw new RangeError("Invalid alignment");
+      if (value !== "left" && value !== "center" && value !== "right") throw new RangeError("Invalid alignment");
     } },
   },
-  parseDOM: [{ tag, getAttrs: (element) => ({ align: element.style.textAlign === "center" ? "center" : "left" }) }],
-  toDOM: (node) => [tag, node.attrs.align === "center" ? { style: "text-align:center" } : {}, 0],
+  parseDOM: [{ tag, getAttrs: (element) => ({ align: element.style.textAlign === "center" || element.style.textAlign === "right" ? element.style.textAlign : "left" }) }],
+  toDOM: (node) => [tag, node.attrs.align === "left" ? {} : { style: `text-align:${node.attrs.align}` }, 0],
 });
 
 const mark = (tag: string, alternate?: string): MarkSpec => ({

@@ -1,5 +1,5 @@
 id: RL2-21
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Disputes go to the other side's city
 shown_to: both, where the court city is not the user's city.
 trigger: '!court_home'

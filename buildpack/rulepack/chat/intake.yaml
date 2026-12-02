@@ -2,7 +2,7 @@
 # Source: Free intake (lean) tab rev 2, and the prototype in sim/template.html.
 # "ask_when" is CEL over the answers collected so far (variable: a).
 # Field codes (B1, G1, F1 ...) are the questionnaire codes used in the doc tabs.
-pack_version: 1.0.0
+pack_version: 2.1.0
 
 pre_chat:   # a form, before the chat opens. Exactly these four, nothing else.
   - id: role
@@ -36,9 +36,9 @@ deal_slots:   # learned in the chat (LLM extraction), confirmed back to the user
   - {id: exclusions, code: C2, required: false, default: "category chips offered"}
   - {id: effective_date, code: C8, required: false, default: "dotted blank"}
   - {id: initial_term_months, code: C8, required: false, default: 12}
-  - {id: fee_amount, code: F1, required: true, default: null, note: "Rupees, before GST."}
+  - {id: fee_amount, code: F1, required: true, default: null, note: "Rupees, before GST; preserve up to two decimal places for paise."}
   - {id: fee_unit, code: F2, required: true, enum: [month, year, milestone], default: month}
-  - {id: milestones_per_year, required: false, ask_when: "a.fee_unit == 'milestone'", default: 4, note: "ASSUMPTION (OI-07)."}
+  - {id: milestones_per_year, required_when: "a.fee_unit == 'milestone'", ask_when: "a.fee_unit == 'milestone'", min: 1, max: 52, note: "Ask for the expected number of milestones in a year."}
   - {id: billing_frequency, code: F4, enum: [monthly, quarterly], default: monthly}
   - {id: billing_timing, code: F4, enum: [after_period, in_advance], default: after_period}
   - {id: payment_days, code: F5, default: 30, rule: "if provider_msme == 'yes', never above 45"}
@@ -47,8 +47,8 @@ deal_slots:   # learned in the chat (LLM extraction), confirmed back to the user
   - {id: support_channels, code: E1, enum: [email_phone, email_portal, whatsapp_only], default: email_phone}
   - {id: support_hours, code: E2, default: "by category"}
   - {id: service_hours, code: C5, default: "by category"}
+  - {id: service_location, code: C3, required: true, enum: [customer_premises, provider_premises, remote, hybrid]}
   - {id: termination_notice_days, code: I4, default: 60}
-  - {id: onsite, code: C3, ask_when: "a.category in ['facility', 'staffing', 'bpo', 'logistics']", default: false}
   - {id: personal_data, code: H1, enum: [no, contact_only, yes], ask_when: "a.category in ['it_support', 'saas', 'software', 'bpo', 'staffing', 'consulting', 'agency']", default: no, required_when: "a.category in ['it_support', 'saas', 'software', 'bpo', 'staffing']"}
   - {id: user_city, code: B5, required: true}
   - {id: court_city, code: J2, default: "user_city"}

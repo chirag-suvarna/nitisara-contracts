@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>{{{SUBJECT}}}</title>
+    <style>
+      :root { color-scheme: light dark; }
+      @media screen and (max-width: 600px) {
+        .email-gutter { padding: 20px 12px !important; }
+        .email-card { border-radius: 14px !important; }
+        .email-content { padding: 30px 22px !important; }
+        .email-header, .email-footer { padding-right: 22px !important; padding-left: 22px !important; }
+        .email-cta { display: block !important; text-align: center !important; }
+      }
+      @media (prefers-color-scheme: dark) {
+        .email-background { background: #171d19 !important; }
+        .email-card { background: #202923 !important; border-color: #39453d !important; }
+        .email-divider { border-color: #39453d !important; }
+        .email-primary { color: #f3f5f1 !important; }
+        .email-secondary { color: #c2cbc3 !important; }
+        .email-muted { color: #aab5ac !important; }
+      }
+    </style>
+  </head>
+  <body class="email-background" style="margin:0;padding:0;background:#f2f4f0;color:#202722;font-family:Arial,Helvetica,sans-serif">
+    <div lang="en" dir="ltr" role="article" aria-roledescription="email" style="width:100%;background:#f2f4f0">
+      <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{{{EYEBROW}}} · {{{TITLE}}}</div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="email-background" style="background:#f2f4f0">
+        <tr>
+          <td align="center" class="email-gutter" style="padding:48px 20px">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="email-card" style="max-width:560px;background:#fff;border:1px solid #e1e7df;border-radius:20px;overflow:hidden">
+              <tr>
+                <td class="email-header email-divider" style="padding:25px 36px;border-bottom:1px solid #e8ece6">
+                  <div class="email-primary" style="font-family:Georgia,'Times New Roman',serif;font-size:23px;line-height:1;color:#263c2e">{{{APP_NAME}}}</div>
+                  <div class="email-muted" style="margin-top:7px;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#68776c">Agreements, made clear</div>
+                </td>
+              </tr>
+              <tr>
+                <td class="email-content" style="padding:38px 36px 34px">
+                  <p style="margin:0 0 12px;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:#4d6a54">{{{EYEBROW}}}</p>
+                  <h1 class="email-primary" style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:400;line-height:1.2;color:#202722">{{{TITLE}}}</h1>
+                  <div class="email-secondary" style="font-size:16px;line-height:1.7;white-space:pre-line;color:#536057">{{{MESSAGE}}}</div>
+                  <p style="margin:28px 0 0">
+                    <a class="email-cta" href="{{{APP_URL}}}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#263c2e;color:#fff;font-size:14px;font-weight:700;line-height:1.4;text-decoration:none">Open {{{APP_NAME}}}</a>
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td class="email-footer email-divider" style="padding:18px 36px 22px;border-top:1px solid #e8ece6">
+                  <p class="email-muted" style="margin:0;font-size:12px;line-height:1.6;color:#68776c">This is a service message from {{{APP_NAME}}}. If you were not expecting it, you can ignore this email.</p>
+                </td>
+              </tr>
+            </table>
+            <p class="email-muted" style="margin:18px 0 0;font-size:11px;line-height:1.5;color:#68776c">{{{APP_NAME}}} · Agreements, made clear</p>
+          </td>
+        </tr>
+      </table>
+    </div>
+  </body>
+</html>

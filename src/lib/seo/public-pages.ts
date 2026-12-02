@@ -11,7 +11,7 @@ export function seoCategories(templates: readonly { cat: string }[] = catalogTem
 export const PUBLIC_FAQ = [
   {
     question: "Can I inspect the service agreement before signing in?",
-    answer: "Yes. You can preview the Service Level Agreement and use the guided intake to see a preliminary risk review without signing in. SLA draft generation and email or WhatsApp delivery are not active yet.",
+    answer: "You can read the Service Level Agreement before you sign in. Drafting the deal and its preliminary risk review start only after you log in. Saving, email, and WhatsApp delivery are not active yet.",
   },
   {
     question: "What information does the SLA intake ask for?",
@@ -35,7 +35,7 @@ export function publicFaqForRiskReviewAvailability(available: boolean) {
   if (available) return PUBLIC_FAQ;
   return PUBLIC_FAQ.map((item) => {
     if (item.question === "Can I inspect the service agreement before signing in?") {
-      return { ...item, answer: "Yes. You can preview the Service Level Agreement without signing in. The risk review is not active in production while the supplied rule pack awaits legal sign-off. SLA draft generation and email or WhatsApp delivery are also not active." };
+      return { ...item, answer: "You can read the Service Level Agreement before you sign in. Drafting and the risk review are not active in production while the supplied rule pack awaits legal sign-off." };
     }
     if (item.question === "What information does the SLA intake ask for?") {
       return { ...item, answer: "The paragraph intake is available for local development review only. Production will not process party names or deal terms until the risk pack receives legal sign-off." };

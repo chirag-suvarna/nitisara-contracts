@@ -1,4 +1,4 @@
-pack_version: 1.0.0
+pack_version: 2.1.0
 source: Claude Docs tab 'Free SLA draft' rev 10
 conditional_syntax: '`[IF expr]` text `[ELSE]` text `[END IF]`; expr is a derived-fact name or ''name = Value'''
 clauses:
@@ -291,10 +291,11 @@ clauses:
     Not included: {{exclusions_list}}.
 
 
-    The Services are provided during {{service_hours}}.'
+    The Services are delivered {{service_location}} and are available during {{service_hours}}.'
   placeholders:
   - exclusions_list
   - service_hours
+  - service_location
   - services_description_legal
   conditions: []
   has_else: false
@@ -305,7 +306,7 @@ clauses:
 
     | --- | --- |
 
-    | `[IF sl_uptime]` Uptime: the share of the service hours in a month in which the Services are working | At least {{uptime_target}} percent |
+    | Uptime commitment | {{uptime_commitment}} |
 
     | Urgent problem: the Services are not working | Reply within {{p1_response}}; fix within {{p1_resolution}} |
 
@@ -315,19 +316,19 @@ clauses:
   - p1_response
   - p2_resolution
   - p2_response
-  - uptime_target
-  conditions:
-  - sl_uptime
+  - uptime_commitment
+  conditions: []
   has_else: false
   risks_relying_on_it: []
 - id: Sch-C
   heading: 'Schedule Part C: Fees'
-  text: INR {{fee_amount}} per {{fee_unit}}, plus GST where payable, invoiced {{billing_frequency}} {{billing_timing}}.
+  text: INR {{fee_amount}} per {{fee_unit}}{{milestones_per_year_suffix}}, plus GST where payable, invoiced {{billing_frequency}} {{billing_timing}}.
   placeholders:
   - billing_frequency
   - billing_timing
   - fee_amount
   - fee_unit
+  - milestones_per_year_suffix
   conditions: []
   has_else: false
   risks_relying_on_it: []

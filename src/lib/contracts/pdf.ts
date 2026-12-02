@@ -147,26 +147,28 @@ export function layoutPdf(model: DocumentModel): PdfInstruction[][] {
     if (section.p) addParagraph(section.p);
   }
 
-  y += 20;
-  need(90);
-  const signatureY = y;
-  const right = PDF_PAGE.width - MARGIN - 190;
-  pages[pages.length - 1]?.push(
-    { kind: "line", x1: MARGIN, y: signatureY, x2: MARGIN + 190 },
-    { kind: "line", x1: right, y: signatureY, x2: right + 190 },
-  );
-  const firstParty = fitLine(model.pa || "Party A", REGULAR, 11.5)[0];
-  const secondParty = fitLine(model.pb || "Party B", REGULAR, 11.5)[0];
-  const signatureLabel = fitLine("Signature & date", REGULAR, 9.5)[0];
-  if (firstParty) addTextRow(firstParty, 11.5, false, "left", 20, signatureY + 16, MARGIN);
-  if (secondParty) addTextRow(secondParty, 11.5, false, "left", 20, signatureY + 16, right);
-  if (signatureLabel) {
-    const firstX = MARGIN;
-    const secondX = right;
+  if (model.showSignatureLines !== false) {
+    y += 20;
+    need(90);
+    const signatureY = y;
+    const right = PDF_PAGE.width - MARGIN - 190;
     pages[pages.length - 1]?.push(
-      { kind: "text", ...signatureLabel, size: 9.5, bold: false, color: 140, x: firstX, y: signatureY + 30 },
-      { kind: "text", ...signatureLabel, size: 9.5, bold: false, color: 140, x: secondX, y: signatureY + 30 },
+      { kind: "line", x1: MARGIN, y: signatureY, x2: MARGIN + 190 },
+      { kind: "line", x1: right, y: signatureY, x2: right + 190 },
     );
+    const firstParty = fitLine(model.pa || "Party A", REGULAR, 11.5)[0];
+    const secondParty = fitLine(model.pb || "Party B", REGULAR, 11.5)[0];
+    const signatureLabel = fitLine("Signature & date", REGULAR, 9.5)[0];
+    if (firstParty) addTextRow(firstParty, 11.5, false, "left", 20, signatureY + 16, MARGIN);
+    if (secondParty) addTextRow(secondParty, 11.5, false, "left", 20, signatureY + 16, right);
+    if (signatureLabel) {
+      const firstX = MARGIN;
+      const secondX = right;
+      pages[pages.length - 1]?.push(
+        { kind: "text", ...signatureLabel, size: 9.5, bold: false, color: 140, x: firstX, y: signatureY + 30 },
+        { kind: "text", ...signatureLabel, size: 9.5, bold: false, color: 140, x: secondX, y: signatureY + 30 },
+      );
+    }
   }
 
   const total = pages.length;

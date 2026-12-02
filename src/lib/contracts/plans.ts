@@ -137,30 +137,62 @@ export function isPaidPlan(plan: Plan | null): boolean {
   return plan.key === "pro" || plan.key === "yearly" || plan.price > 0;
 }
 
+/** Reads the plan's contract allowance. "Unlimited" is infinite; a number in the limit is that many contracts. */
+export function planAllowance(plan: Plan | null): number {
+  const text = plan?.limit.trim().toLowerCase() ?? "";
+  if (/\bunlimited\b|\bno limit\b/.test(text)) return Number.POSITIVE_INFINITY;
+  const match = /(\d[\d,]*)/.exec(text);
+  if (match) {
+    const count = Number(match[1].replaceAll(",", ""));
+    if (Number.isSafeInteger(count) && count >= 0) return count;
+  }
+  if (!plan || plan.key === "free") return FREE_CONTRACT_LIMIT;
+  if (plan.key === "pro" || plan.key === "yearly" || plan.price > 0) return Number.POSITIVE_INFINITY;
+  return FREE_CONTRACT_LIMIT;
+}
+
 export function canGenerate(plan: Plan | null, used: number): boolean {
-  if (isPaidPlan(plan)) return true;
-  return used < FREE_CONTRACT_LIMIT;
+  return contractsLeft(plan, used) > 0;
 }
 
 export function contractsLeft(plan: Plan | null, used: number): number {
-  if (isPaidPlan(plan)) return Number.POSITIVE_INFINITY;
-  return Math.max(0, FREE_CONTRACT_LIMIT - used);
+  const allowance = planAllowance(plan);
+  if (!Number.isFinite(allowance)) return Number.POSITIVE_INFINITY;
+  const spent = Number.isFinite(used) ? Math.max(0, used) : allowance;
+  return Math.max(0, allowance - spent);
 }
 
 export function usageNote(plan: Plan | null, used: number): string {
-  if (isPaidPlan(plan)) {
-    return "You’re on Pro — unlimited contracts, with your legal advisor included.";
-  }
+  const allowance = planAllowance(plan);
   const left = contractsLeft(plan, used);
-  if (left > 0) {
-    return `Your Free plan includes ${FREE_CONTRACT_LIMIT} contract in total. ${left} of ${FREE_CONTRACT_LIMIT} is still left.`;
+  if (!Number.isFinite(allowance)) {
+    if (plan?.key === "pro" || plan?.key === "yearly") {
+      return "You’re on Pro — unlimited contracts, with your legal advisor included.";
+    }
+    return `You’re on ${plan?.name ?? "this plan"} — unlimited contracts.`;
   }
-  return "Your Free plan contract is used up. Upgrade to Pro for unlimited contracts.";
+  const name = !plan || plan.key === "free" ? "Free" : plan.name;
+  if (left > 0) {
+    const noun = allowance === 1 ? "contract" : "contracts";
+    const verb = left === 1 ? "is" : "are";
+    if (!plan || plan.key === "free") {
+      return `Your Free plan includes ${allowance} ${noun} in total. ${left} of ${allowance} ${verb} still left.`;
+    }
+    return `${name} includes ${allowance} ${noun}. ${left} of ${allowance} still left.`;
+  }
+  if (!plan || plan.key === "free") return "Your Free plan contract is used up. Upgrade to Pro for unlimited contracts.";
+  return `${name} has no contracts left. Upgrade to keep generating.`;
 }
 
 export function usageRing(plan: Plan | null, used: number): string {
-  if (isPaidPlan(plan)) return "Pro plan · Unlimited contracts";
+  const allowance = planAllowance(plan);
+  if (!Number.isFinite(allowance)) {
+    if (!plan || plan.key === "pro" || plan.key === "yearly") return "Pro plan · Unlimited contracts";
+    return `${plan.name} · Unlimited contracts`;
+  }
   const left = contractsLeft(plan, used);
-  return `Free plan · ${left} of ${FREE_CONTRACT_LIMIT} contract left`;
+  if (!plan || plan.key === "free") return `Free plan · ${left} of ${allowance} contract left`;
+  const noun = allowance === 1 ? "contract" : "contracts";
+  return `${plan.name} · ${left} of ${allowance} ${noun} left`;
 }
 

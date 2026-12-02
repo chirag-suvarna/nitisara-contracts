@@ -4,6 +4,7 @@ This is the executable form of docs/03-rule-pack-spec.md. The production engine 
 written in any language, but on the same inputs it must produce exactly the outputs this
 module produces (see fixtures/golden and docs/10-test-plan.md).
 """
+import math
 import re
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -25,6 +26,21 @@ SENSITIVE_TEXT = {"bank_card": "bank or card details", "health": "health records
 
 _env = celpy.Environment()
 _cache = {}
+
+
+def milestone_count(value):
+    """Normalize an integer-valued JSON number without accepting booleans."""
+    if isinstance(value, bool):
+        raise ValueError("milestones_per_year must be an integer from 1 to 52 for milestone fees")
+    if isinstance(value, int):
+        count = value
+    elif isinstance(value, float) and math.isfinite(value) and value.is_integer():
+        count = int(value)
+    else:
+        raise ValueError("milestones_per_year must be an integer from 1 to 52 for milestone fees")
+    if not 1 <= count <= 52:
+        raise ValueError("milestones_per_year must be an integer from 1 to 52 for milestone fees")
+    return count
 
 
 def cel(expr, facts):
@@ -63,21 +79,28 @@ def derive(a):
     f["firm_registered"] = a.get("firm_registered") or "not_asked"
     unit = a.get("fee_unit", "month")
     fee = float(a["fee_amount"])
-    per_year = {"month": 12, "year": 1, "milestone": a.get("milestones_per_year", 4)}[unit]
+    if unit == "milestone":
+        milestones_per_year = milestone_count(a.get("milestones_per_year"))
+        per_year = milestones_per_year
+        f["milestones_per_year"] = milestones_per_year
+    else:
+        per_year = {"month": 12, "year": 1}[unit]
     f["annual_fee_value"] = float(fee * per_year)
     f["fee_model"] = "milestones" if unit == "milestone" else "fixed"
     f["billing_frequency"] = a.get("billing_frequency", "monthly")
     f["billing_timing"] = a.get("billing_timing", "after_period")
-    f["payment_days"] = int(a.get("payment_days", 30))
+    f["provider_msme"] = a.get("provider_msme", "not_sure")
+    payment_days = int(a.get("payment_days", 30))
+    f["payment_days"] = min(payment_days, 45) if f["provider_msme"] == "yes" else payment_days
     f["initial_term_months"] = int(a.get("initial_term_months", 12))
     f["termination_notice_days"] = int(a.get("termination_notice_days", 60))
-    f["provider_msme"] = a.get("provider_msme", "not_sure")
     f["personal_data"] = a.get("personal_data", "no")
     sens = [s for s in a.get("sensitive_categories", []) if s not in ("none", "abroad")]
     f["sensitive_data"] = bool(sens)
     f["sensitive_list"] = sens
     f["data_abroad"] = "abroad" in a.get("sensitive_categories", [])
-    f["onsite"] = bool(a.get("onsite", False))
+    service_location = a.get("service_location")
+    f["onsite"] = service_location in ("customer_premises", "hybrid") if service_location else bool(a.get("onsite", False))
     f["guards"] = bool(a.get("guards", False))
     f["subcontractors"] = bool(a.get("subcontractors", False))
     f["core_activity"] = bool(a.get("core_activity", False))
@@ -102,7 +125,14 @@ def derive(a):
 def compute_values(f, constants=None):
     c = constants or yaml.safe_load((PACK / "values.yaml").read_text())["constants"]
     m = f["annual_fee_value"] / 12
-    arrears = (3 if f["billing_frequency"] == "quarterly" else 1) if f["billing_timing"] == "after_period" else 0
+    if f["billing_timing"] != "after_period":
+        arrears = 0
+    elif f["fee_model"] == "milestones":
+        count = milestone_count(f.get("milestones_per_year"))
+        invoice_months = 3 if f["billing_frequency"] == "quarterly" else 1
+        arrears = max(12 / count, invoice_months)
+    else:
+        arrears = 3 if f["billing_frequency"] == "quarterly" else 1
     notice_cost = m * f["termination_notice_days"] / 30
     cap = m * 12
     return {

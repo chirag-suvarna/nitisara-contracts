@@ -57,6 +57,8 @@ def profile_to_facts(p):
         "court_home": bool(p["court_home"]),
         "customer_is_company": bool(p["customer_company"]),
     }
+    if f["fee_model"] == "milestones":
+        f["milestones_per_year"] = p["milestones_per_year"]
     f.update(engine.compute_values(f))
     return f
 
@@ -101,7 +103,7 @@ PRESETS = {
                    service_description="Monthly social media management: 12 posts and 4 reels a month, paid ad campaign setup and a monthly report.",
                    exclusions="ad spend, photo shoots and influencer fees", effective_date="2026-12-01", initial_term_months=12,
                    fee_amount=75000, fee_unit="month", billing_frequency="monthly", billing_timing="after_period", payment_days=30,
-                   support_channels="whatsapp_only", termination_notice_days=30, personal_data="contact_only",
+                   service_location="remote", support_channels="whatsapp_only", termination_notice_days=30, personal_data="contact_only",
                    user_city="Navi Mumbai", court_city="Bengaluru", user_entity_answer="proprietorship", provider_msme="not_sure",
                    their_paper="no", customer_type="none", security_asked=False, group_answer="no", subcontractors=True),
     "saas": dict(role="customer", user_name="Veda Clinics Pvt Ltd", other_name="CloudNest Technologies LLP",
@@ -109,7 +111,7 @@ PRESETS = {
                  service_description="Hosted patient appointment and billing software for 6 clinics, with data backups, updates and support.",
                  exclusions="custom development and data migration from the old system", effective_date="2026-12-15",
                  initial_term_months=24, fee_amount=150000, fee_unit="month", billing_frequency="quarterly", billing_timing="in_advance",
-                 payment_days=30, uptime_target="99.9", support_channels="email_portal", termination_notice_days=60,
+                 payment_days=30, uptime_target="99.9", service_location="remote", support_channels="email_portal", termination_notice_days=60,
                  personal_data="yes", user_city="Pune", court_city="Bengaluru", provider_msme="yes", their_paper="yes_arbitration",
                  customer_type="none", sensitive_categories=["health"], group_answer="no"),
     "facility": dict(role="provider", user_name="Shree Ganesh Facility Services", other_name="Orbit Malls Limited",
@@ -117,7 +119,7 @@ PRESETS = {
                      service_description="Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts, with daily checklists.",
                      exclusions="cleaning chemicals beyond the agreed list, pest control", effective_date="2026-11-20",
                      initial_term_months=24, fee_amount=300000, fee_unit="month", billing_frequency="monthly", billing_timing="after_period",
-                     payment_days=45, support_channels="email_phone", termination_notice_days=30, onsite=True, user_city="Thane",
+                     payment_days=45, service_location="customer_premises", support_channels="email_phone", termination_notice_days=30, onsite=True, user_city="Thane",
                      court_city="Thane", user_entity_answer="partnership", firm_registered="no", provider_msme="yes",
                      their_paper="yes_no_arbitration", customer_type="none", security_asked=True, group_answer="no", guards=True,
                      provider_gst_registered=True),
@@ -144,9 +146,85 @@ def presets():
     return summary
 
 
+def milestone_count_validation():
+    answers = dict(PRESETS["agency"], fee_unit="milestone", fee_amount=10000, milestones_per_year=3,
+                   billing_frequency="quarterly", billing_timing="after_period", payment_days=30)
+    facts = engine.derive(answers)
+    assert facts["annual_fee_value"] == 30000
+    assert facts["credit_exposure"] == 2500 * (4 + 37 / 30)
+    monthly = engine.derive(dict(answers, billing_frequency="monthly"))
+    assert monthly["credit_exposure"] == facts["credit_exposure"]
+    ten_milestone_deal = engine.derive(dict(answers, fee_amount=12000, milestones_per_year=10))
+    assert ten_milestone_deal["annual_fee_value"] == 120000
+    assert ten_milestone_deal["monthly_fee"] == 10000
+    assert ten_milestone_deal["cap_amount"] == 120000
+    assert ten_milestone_deal["credit_exposure"] == 10000 * (3 + 37 / 30)
+    monthly_ten_milestone_deal = engine.derive(dict(answers, fee_amount=12000, milestones_per_year=10,
+                                                   billing_frequency="monthly"))
+    assert monthly_ten_milestone_deal["credit_exposure"] == 10000 * (12 / 10 + 37 / 30)
+    integral_float = engine.derive(dict(answers, milestones_per_year=3.0))
+    assert integral_float["milestones_per_year"] == 3
+    assert integral_float["annual_fee_value"] == 30000
+    float_facts = dict(integral_float, milestones_per_year=3.0)
+    assert engine.compute_values(float_facts)["credit_exposure"] == 2500 * (4 + 37 / 30)
+
+    quarterly_batch = engine.derive(dict(answers, fee_amount=50000, milestones_per_year=12))
+    monthly_batch = engine.derive(dict(answers, fee_amount=50000, milestones_per_year=12, billing_frequency="monthly"))
+    assert quarterly_batch["credit_exposure"] == 50000 * (3 + 37 / 30)
+    assert monthly_batch["credit_exposure"] == 50000 * (1 + 37 / 30)
+
+    company_arrears = dict(PRESETS["agency"], other_name="Example Customer Limited", fee_unit="milestone",
+                           fee_amount=360000, milestones_per_year=1, billing_timing="after_period",
+                           payment_days=30)
+    company_facts = engine.derive(company_arrears)
+    assert company_facts["credit_exposure"] == 397000
+    assert "RL2-23" in {risk["id"] for risk in engine.evaluate(company_arrears)["ranked"]}
+
+    invalid_counts = (None, 0, 53, 3.5, True, "3", float("nan"))
+    for count in invalid_counts:
+        invalid = dict(answers)
+        if count is None:
+            invalid.pop("milestones_per_year")
+        else:
+            invalid["milestones_per_year"] = count
+        try:
+            engine.derive(invalid)
+        except ValueError as error:
+            assert "milestones_per_year" in str(error)
+        else:
+            raise AssertionError(f"invalid milestone count accepted: {count!r}")
+
+
+def msme_payment_cap():
+    msme = engine.derive(dict(PRESETS["facility"], payment_days=60))
+    assert msme["payment_days"] == 45
+    assert msme["credit_exposure"] == 300000 * (1 + 52 / 30)
+
+    non_msme = engine.derive(dict(PRESETS["facility"], provider_msme="no", payment_days=60))
+    assert non_msme["payment_days"] == 60
+    assert non_msme["credit_exposure"] == 300000 * (1 + 67 / 30)
+
+
+def service_location_derivation():
+    for location, expected_onsite in (("customer_premises", True), ("hybrid", True),
+                                     ("remote", False), ("provider_premises", False)):
+        answers = dict(PRESETS["facility"], role="customer", service_location=location)
+        answers.pop("onsite", None)
+        facts = engine.derive(answers)
+        assert facts["onsite"] is expected_onsite
+        risk_ids = {risk["id"] for risk in engine.evaluate(answers)["ranked"]}
+        assert ("RL2-06" in risk_ids) is expected_onsite
+
+
 if __name__ == "__main__":
     errors, min_other, rows = trigger_parity()
     print("trigger parity:", "PASS (30/30 profiles identical)" if not errors else f"FAIL {errors}")
     print("fewest other-side risks on any profile:", min_other)
     print("free three per sample deal:", presets())
+    milestone_count_validation()
+    print("milestone count validation: PASS (required integer 1–52)")
+    msme_payment_cap()
+    print("MSME payment cap: PASS (45-day cap is reflected in risk exposure)")
+    service_location_derivation()
+    print("service location derivation: PASS (premises and hybrid fire RL2-06; remote and provider premises do not)")
     sys.exit(1 if errors else 0)

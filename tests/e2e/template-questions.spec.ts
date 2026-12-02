@@ -20,6 +20,8 @@ test("guest question template previews the source wording without saving or gene
   });
 
   await page.goto("/");
-  await expect(page.getByRole("searchbox", { name: "Search contract templates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in to your account" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search contract templates" })).toHaveCount(0);
   await expect(page.getByRole("article").filter({ hasText: name })).toHaveCount(0);
+  await expect(page.locator('dialog[aria-labelledby="sla-intake-title"]')).toHaveCount(0);
 });

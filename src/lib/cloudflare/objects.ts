@@ -25,6 +25,7 @@ export async function putContractPdf(
         Key: key,
         Body: bytes,
         ContentType: "application/pdf",
+        CacheControl: "private, max-age=3600",
       }),
     );
     return { ok: true, key };

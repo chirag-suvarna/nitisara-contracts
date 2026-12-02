@@ -1,5 +1,5 @@
 id: RL2-18
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your customer can hire your people
 shown_to: provider placing people on the work.
 trigger: role == 'provider' && category in ['software', 'it_support', 'bpo', 'staffing', 'consulting'] && (onsite || initial_term_months >= 6)

@@ -1,5 +1,5 @@
 id: RL2-15
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your freelancers own the parts they create
 shown_to: provider using freelancers in creative or tech work.
 trigger: role == 'provider' && subcontractors && category in ['software', 'agency', 'consulting']

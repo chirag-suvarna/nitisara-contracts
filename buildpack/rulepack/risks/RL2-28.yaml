@@ -1,5 +1,5 @@
 id: RL2-28
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: A cyber incident must be reported to CERT-In within six hours
 shown_to: the user, on their own duties
 trigger: user_entity in ['company', 'llp'] && (category in ['saas', 'it_support', 'software'] || personal_data == 'yes')

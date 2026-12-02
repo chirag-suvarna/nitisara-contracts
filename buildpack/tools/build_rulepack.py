@@ -21,7 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 OUT = ROOT / "rulepack"
-PACK_VERSION = "1.0.0"
+PACK_VERSION = yaml.safe_load((OUT / "values.yaml").read_text())["pack_version"]
 
 LABOUR = "['facility', 'staffing', 'bpo', 'logistics']"
 CREATIVE_TECH = "['software', 'agency', 'consulting']"

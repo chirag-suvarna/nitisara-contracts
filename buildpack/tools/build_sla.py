@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+pack_version = yaml.safe_load((ROOT / "rulepack" / "values.yaml").read_text())["pack_version"]
 raw = (ROOT / "src" / "free_sla_draft.md").read_text()
 client = raw[raw.index("> **Free draft prepared"):]
 client = client.replace("\\_", "_").replace("\\*", "*")
@@ -54,7 +55,7 @@ for part in ("Part A: Services", "Part B: Service levels", "Part C: Fees"):
                     "placeholders": sorted(set(re.findall(r"\{\{(\w+)\}\}", seg))),
                     "conditions": re.findall(r"`\[IF ([^\]]+)\]`", seg), "has_else": False, "risks_relying_on_it": []})
 
-out = {"pack_version": "1.0.0", "source": "Claude Docs tab 'Free SLA draft' rev 10",
+out = {"pack_version": pack_version, "source": "Claude Docs tab 'Free SLA draft' rev 10",
        "conditional_syntax": "`[IF expr]` text `[ELSE]` text `[END IF]`; expr is a derived-fact name or 'name = Value'",
        "clauses": clauses}
 (ROOT / "rulepack" / "sla" / "clauses.yaml").write_text(yaml.safe_dump(out, sort_keys=False, allow_unicode=True, width=200))

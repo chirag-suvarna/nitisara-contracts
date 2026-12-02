@@ -1,5 +1,5 @@
 id: RL2-01
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: An unregistered firm cannot sue to recover its fees
 shown_to: a user whose own business is an unregistered partnership firm.
 trigger: user_entity == 'partnership' && firm_registered != 'yes'

@@ -9,10 +9,12 @@ function g(a,k,d){return a[k]===undefined||a[k]===null?d:a[k]}
 function derive(a){var f={};f.role=a.role;f.category=a.category;var ue=ent(a.user_name)||a.user_entity_answer||"proprietorship",oe=ent(a.other_name);
  f.user_entity=ue;f.other_entity=oe||"unknown";f.provider_entity=a.role=="provider"?ue:f.other_entity;f.customer_entity=a.role=="customer"?ue:f.other_entity;
  f.customer_is_company=["company","llp"].indexOf(f.customer_entity)>=0;f.firm_registered=a.firm_registered||"not_asked";
- var unit=g(a,"fee_unit","month"),fee=+a.fee_amount,py={month:12,year:1,milestone:g(a,"milestones_per_year",4)}[unit];
+ var unit=g(a,"fee_unit","month"),fee=+a.fee_amount,py={month:12,year:1}[unit];
+ if(unit==="milestone"){py=a.milestones_per_year;if(!Number.isInteger(py)||py<1||py>52)throw new Error("milestones_per_year must be an integer from 1 to 52 for milestone fees")}
+ if(py===undefined)throw new Error("unsupported fee_unit");
  f.annual_fee_value=fee*py;f.fee_model=unit=="milestone"?"milestones":"fixed";f.billing_frequency=g(a,"billing_frequency","monthly");f.billing_timing=g(a,"billing_timing","after_period");
- f.payment_days=parseInt(g(a,"payment_days",30));f.initial_term_months=parseInt(g(a,"initial_term_months",12));f.termination_notice_days=parseInt(g(a,"termination_notice_days",60));
- f.provider_msme=g(a,"provider_msme","not_sure");f.personal_data=g(a,"personal_data","no");var sc=g(a,"sensitive_categories",[]),sens=sc.filter(function(s){return s!="none"&&s!="abroad"});
+ f.provider_msme=g(a,"provider_msme","not_sure");f.payment_days=parseInt(g(a,"payment_days",30));if(f.provider_msme==="yes")f.payment_days=Math.min(f.payment_days,45);f.initial_term_months=parseInt(g(a,"initial_term_months",12));f.termination_notice_days=parseInt(g(a,"termination_notice_days",60));
+ f.personal_data=g(a,"personal_data","no");var sc=g(a,"sensitive_categories",[]),sens=sc.filter(function(s){return s!="none"&&s!="abroad"});
  f.sensitive_data=sens.length>0;f.sensitive_list=sens;f.data_abroad=sc.indexOf("abroad")>=0;
  f.onsite=!!a.onsite;f.guards=!!a.guards;f.subcontractors=!!a.subcontractors;f.core_activity=!!a.core_activity;f.security_asked=!!a.security_asked;
  f.group_involved=g(a,"group_answer","no")!="no";f.group_role={pay:"pay for the work",receive_direct:"receive or direct the work"}[a.group_answer]||"be involved";
@@ -23,6 +25,7 @@ function derive(a){var f={};f.role=a.role;f.category=a.category;var ue=ent(a.use
  f.user_state=MH.indexOf(a.user_city.trim().toLowerCase())>=0?"Maharashtra":"other";f.breach_notice_hours=IT.indexOf(a.category)>=0?4:24;f.routes_to_review=g(a,"customer_type","none")!="none";
  var m=f.annual_fee_value/12,arr=f.billing_timing=="after_period"?(f.billing_frequency=="quarterly"?3:1):0,nc=m*f.termination_notice_days/30,cap=m*12;
  f.monthly_fee=m;f.contract_value=m*f.initial_term_months;f.cap_amount=cap;f.super_cap_amount=cap*2;f.notice_cost=nc;f.walkaway_loss=Math.max(0,m*(f.initial_term_months-2)-nc);
+ if(unit==="milestone"&&f.billing_timing==="on_milestone")arr=12/py;
  f.credit_exposure=m*(arr+(f.payment_days+7)/30);f.gst_on_fee=f.annual_fee_value*NS_CONST.gst_rate_percent/100;f.msme_rate=NS_CONST.msme_rate_percent;return f}
 function inr(x){var n=Math.floor(Math.abs(x)+0.5),s=String(n);if(s.length>3){var h=s.slice(0,-3),t=s.slice(-3);s=h.replace(/\B(?=(\d{2})+(?!\d))/g,",")+","+t}return (x<0&&n>0?"-":"")+s}
 function tv(f,a){var prov=a.role=="provider"?a.user_name:a.other_name,cust=a.role=="customer"?a.user_name:a.other_name;

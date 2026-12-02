@@ -1,5 +1,5 @@
 id: RL2-14
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: A group company that never signed
 shown_to: both, where another group company will be involved.
 trigger: group_involved

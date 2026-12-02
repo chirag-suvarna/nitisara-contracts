@@ -8,7 +8,8 @@ type TurnstileApi = {
     sitekey: string;
     action: string;
     appearance: "interaction-only";
-    size: "compact";
+    theme: "dark";
+    size: "normal";
     "response-field": false;
     callback: (token: string) => void;
     "error-callback": () => void;
@@ -29,18 +30,24 @@ type TurnstileWidgetProps = {
   action: string;
   siteKey: string;
   onToken: (token: string | null) => void;
+  onUnavailable?: () => void;
 };
 
-export function TurnstileWidget({ action, siteKey, onToken }: TurnstileWidgetProps) {
+export function TurnstileWidget({ action, siteKey, onToken, onUnavailable }: TurnstileWidgetProps) {
   const host = useRef<HTMLDivElement>(null);
   const [scriptReady, setScriptReady] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    if (window.turnstile) setScriptReady(true);
+  }, []);
 
   useEffect(() => {
     if (!scriptReady || !host.current) return;
     const turnstile = window.turnstile;
     if (!turnstile) {
       setUnavailable(true);
+      onUnavailable?.();
       return;
     }
 
@@ -53,6 +60,7 @@ export function TurnstileWidget({ action, siteKey, onToken }: TurnstileWidgetPro
       if (!active) return;
       invalidate();
       setUnavailable(true);
+      onUnavailable?.();
     }
 
     try {
@@ -60,14 +68,17 @@ export function TurnstileWidget({ action, siteKey, onToken }: TurnstileWidgetPro
         sitekey: siteKey,
         action,
         appearance: "interaction-only",
-        size: "compact",
+        theme: "dark",
+        size: "normal",
         "response-field": false,
         callback: (token) => {
           if (!active) return;
           setUnavailable(false);
           onToken(token);
         },
-        "error-callback": fail,
+        "error-callback": () => {
+          fail();
+        },
         "expired-callback": invalidate,
         "timeout-callback": invalidate,
         "unsupported-callback": fail,
@@ -81,7 +92,7 @@ export function TurnstileWidget({ action, siteKey, onToken }: TurnstileWidgetPro
       onToken(null);
       if (widgetId !== undefined) turnstile.remove(widgetId);
     };
-  }, [action, onToken, scriptReady, siteKey]);
+  }, [action, onToken, onUnavailable, scriptReady, siteKey]);
 
   return (
     <>
@@ -89,7 +100,10 @@ export function TurnstileWidget({ action, siteKey, onToken }: TurnstileWidgetPro
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
         onReady={() => setScriptReady(true)}
-        onError={() => setUnavailable(true)}
+        onError={() => {
+          setUnavailable(true);
+          onUnavailable?.();
+        }}
       />
       <div ref={host} />
       {unavailable ? <p role="status">The security check failed to load. Reload the page to try again.</p> : null}

@@ -19,3 +19,15 @@ export function mongoPoolOptions(): MongoPoolOptions {
     socketTimeoutMS: 20_000,
   };
 }
+
+export function mongoMigrationOptions() {
+  return {
+    ...mongoPoolOptions(),
+    readPreference: "primary",
+    socketTimeoutMS: 30 * 60 * 1_000,
+    writeConcern: { w: "majority", wtimeoutMS: 10 * 60 * 1_000 },
+    promoteLongs: false,
+    promoteValues: false,
+    bsonRegExp: true,
+  } as const;
+}

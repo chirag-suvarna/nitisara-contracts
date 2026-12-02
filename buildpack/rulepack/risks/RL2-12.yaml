@@ -1,5 +1,5 @@
 id: RL2-12
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your vendor's MSME status overrides your contract
 shown_to: customer whose provider is a micro or small enterprise.
 trigger: role == 'customer' && provider_msme == 'yes'

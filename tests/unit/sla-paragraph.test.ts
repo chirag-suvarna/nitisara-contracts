@@ -8,6 +8,7 @@ import {
   onsiteRead,
   parseINR,
   readSlaParagraph,
+  termRead,
   unitRead,
   type BlankAnswer,
   type SlaBlankId,
@@ -43,6 +44,7 @@ test("the handover's amount, duration, period and place readers preserve their c
   assert.equal(numDays("1 month notice"), 30);
   assert.equal(numDays("whenever both agree"), null);
   assert.equal(numMonths("2 years"), 24);
+  assert.equal(termRead("Until ended by notice"), "until_terminated");
   assert.equal(numMonths("1.5 yr"), 18);
   assert.equal(numMonths("whenever both agree"), null);
   assert.deepEqual(unitRead("each quarter"), { unit: "year", factor: 4 });
@@ -52,6 +54,13 @@ test("the handover's amount, duration, period and place readers preserve their c
   assert.equal(onsiteRead("at their premises", "provider"), true);
   assert.equal(onsiteRead("at our premises", "customer"), true);
   assert.equal(onsiteRead("at our own place", "provider"), false);
+  assert.equal(onsiteRead("at their site", "customer"), false);
+  assert.equal(onsiteRead("at provider site", "provider"), false);
+  assert.equal(onsiteRead("at our site", "customer"), true);
+  assert.equal(onsiteRead("both at our premises and on-site", "provider"), true);
+  assert.equal(onsiteRead("at our premises and on-site", "provider"), true);
+  assert.equal(onsiteRead("on-site at our premises", "provider"), false);
+  assert.equal(onsiteRead("at our premises", "provider"), false);
   assert.equal(onsiteRead("online", "customer"), false);
   assert.equal(onsiteRead("whenever we agree", "provider"), null);
   assert.equal(onsiteRead("website build", "provider"), null);

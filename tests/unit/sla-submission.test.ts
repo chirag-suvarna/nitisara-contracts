@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { readSlaDraftInput } from "../../src/lib/contracts/sla-intake/draft-input";
 import { evaluateSlaRiskSubmission, readSlaRiskSubmission } from "../../src/lib/contracts/sla-intake/submission";
 
 function request(overrides: Record<string, unknown> = {}) {
@@ -37,10 +38,86 @@ test("public SLA intake derives a deterministic risk review from validated parag
   assert.ok(Array.isArray(result.otherRisks));
 });
 
-test("regulated and non-India customer declarations route away from the free risk review", () => {
-  for (const customerType of ["bank_nbfc", "insurer", "government", "abroad", "consumer"]) {
+test("SLA risk review does not infer omitted support or service promises", () => {
+  const customer = {
+    preChat: { role: "customer", userName: "Retail Customer Co", otherName: "Northstar Studio" },
+    quickTaps: { P1: "company", P8: "no", P3c: "no", D1: ["none"] },
+  };
+  const source = request({ ...customer, draftTerms: { serviceHours: "Every day, 24 hours a day" } });
+  const parsed = readSlaRiskSubmission(source);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.reviewRequired, false);
+  assert.equal("uptime_commitment" in parsed.answers, false);
+  const result = evaluateSlaRiskSubmission(source);
+  assert.ok(result && !result.reviewRequired);
+  if (!result || result.reviewRequired) return;
+  const riskIds = [...result.freeThree, ...(result.otherRisks ?? [])].map((risk) => risk.id);
+  assert.equal(riskIds.includes("RL2-36"), false);
+
+  const legacyTerms = {
+    serviceHours: "Every day, 24 hours a day",
+    supportHours: "Monday to Friday, 9 am to 6 pm IST",
+    responseTimes: { p1Response: "1 hour", p1Resolution: "4 hours", p2Response: "4 hours", p2Resolution: "2 days" },
+    uptimeTarget: "99.9",
+  };
+  assert.equal(readSlaRiskSubmission(request({ draftTerms: legacyTerms })).ok, false);
+  assert.equal(readSlaDraftInput(request({ draftTerms: legacyTerms })).ok, false);
+});
+
+test("advisor-required customer types stop before SLA draft input is accepted", () => {
+  const source = request({ customerType: "bank_nbfc" });
+  const parsed = readSlaRiskSubmission(source);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.reviewRequired, true);
+
+  const result = evaluateSlaRiskSubmission(source);
+  assert.ok(result);
+  if (!result) return;
+  assert.equal(result.reviewRequired, true);
+  assert.deepEqual(result.freeThree, []);
+  assert.deepEqual(result.otherRisks, []);
+
+  const advisorBeforeDraftTerms = readSlaRiskSubmission(request({
+    customerType: "bank_nbfc",
+    draftTerms: { supportHours: "old value", serviceHours: "old value", uptimeTarget: "old value" },
+  }));
+  assert.equal(advisorBeforeDraftTerms.ok, true);
+  if (advisorBeforeDraftTerms.ok) assert.equal(advisorBeforeDraftTerms.reviewRequired, true);
+
+  assert.deepEqual(readSlaDraftInput({
+    ...source,
+    draftTerms: { serviceHours: "24 hours a day, every day" },
+  }), { ok: false, issues: ["invalid_intake"] });
+});
+
+test("customer types other than none route to advisor review", () => {
+  for (const customerType of ["none", "bank_nbfc", "insurer", "sebi", "telecom", "government", "abroad", "consumer"]) {
     const result = evaluateSlaRiskSubmission(request({ customerType }));
-    assert.deepEqual(result, { reviewRequired: true, freeThree: [], otherRisks: [] }, customerType);
+    assert.ok(result, customerType);
+    assert.equal(result.reviewRequired, customerType !== "none", customerType);
+    if (customerType !== "none") {
+      assert.deepEqual(result.freeThree, [], customerType);
+      assert.deepEqual(result.otherRisks, [], customerType);
+      continue;
+    }
+    assert.ok(result.freeThree.length > 0, customerType);
+    const parsed = readSlaRiskSubmission(request({ customerType }));
+    assert.equal(parsed.ok, true, customerType);
+    assert.equal(parsed.reviewRequired, false, customerType);
+    if (!parsed.ok || parsed.reviewRequired) return;
+    assert.equal(parsed.answers.customer_type, customerType);
+  }
+});
+
+test("every work category routes regulated customers to advisor review", () => {
+  const quickTaps = { P1: "proprietorship", P2: "yes", P3: "no", P3c: "no", P7: false, P8: "no", P9b: false, P9c: false, D1: ["none"] };
+  for (const category of ["it_support", "saas", "software", "bpo", "facility", "logistics", "agency", "consulting", "staffing"]) {
+    const result = evaluateSlaRiskSubmission(request({ category, quickTaps, customerType: "bank_nbfc" }));
+    assert.ok(result, category);
+    assert.equal(result.reviewRequired, true, category);
+    assert.deepEqual(result.freeThree, [], category);
   }
 });
 
@@ -72,4 +149,11 @@ test("the intake rejects unreadable, incomplete, unapproved, and unsupported ans
   assert.equal(readSlaRiskSubmission(request({ standardTerms: { billing: "anything", courtCity: "Pune", support: "Email and phone" } })).ok, false);
   assert.equal(readSlaRiskSubmission(request({ standardTerms: { billing: "Monthly, quarterly, after each month", courtCity: "Pune", support: "Email and phone" } })).ok, false);
   assert.equal(readSlaRiskSubmission(request({ answers: { ...request().answers, fee_amount: { raw: "1e5", method: "typed" } } })).ok, false);
+  const answers = request().answers as Record<string, unknown>;
+  const late = readSlaRiskSubmission(request({ answers: { ...answers, payment_days: { raw: "200 days", method: "typed" } } }));
+  assert.equal(late.ok, false);
+  if (!late.ok) assert.equal(late.error, "term_out_of_range");
+  const brief = readSlaRiskSubmission(request({ answers: { ...answers, service_description: { raw: "IT help", method: "typed" } }, customerType: "bank_nbfc" }));
+  assert.equal(brief.ok, true);
+  if (brief.ok) assert.equal(brief.reviewRequired, true);
 });

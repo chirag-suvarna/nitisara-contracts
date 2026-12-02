@@ -2,6 +2,17 @@
 export type ScopeLine = { src: string; people_count?: number };
 export type ScopeAssessment = { state: "specific" | "vague"; reasons: string[] };
 
+export function replaceSlaClarification(description: string, previousAnswer: string, nextAnswer: string): string {
+  const previous = previousAnswer.trim();
+  const previousSuffix = previous ? `, ${previous}` : "";
+  const base = previousSuffix && description.endsWith(previousSuffix)
+    ? description.slice(0, -previousSuffix.length)
+    : description;
+  const next = nextAnswer.trim();
+  if (!next) return base;
+  return base ? `${base}, ${next}` : next;
+}
+
 const GENERIC = new Set(`service services work works job jobs task tasks support solutions solution marketing digital management maintenance consulting
 consultancy consultation development help assistance activities activity operations requirement requirements needs need general various related
 business professional end complete full all any etc other others misc miscellaneous things stuff whatever required needed basis regular ongoing

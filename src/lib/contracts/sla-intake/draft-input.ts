@@ -3,13 +3,11 @@ import { DEFAULT_SLA_RULE_PACK, type SlaRulePack } from "./engine";
 import { readSlaParagraph, type ParsedSlot, type SlaRole } from "./paragraph";
 import { splitPlainScope } from "./scope";
 import { readSlaRiskSubmission } from "./submission";
+import { readSlaBillingChoice, readSlaSupportChoice } from "./service-levels";
 import type { SlaDraftInput, SlaEntity, SlaProvenance } from "./render";
 
 export type SlaDraftTermsInput = {
-  supportHours: string;
   serviceHours: string;
-  responseTimes: { p1Response: string; p1Resolution: string; p2Response: string; p2Resolution: string };
-  uptimeTarget: "none" | "99" | "99.5" | "99.9";
 };
 
 export type SlaDraftInputResult = { ok: true; input: SlaDraftInput } | { ok: false; issues: string[] };
@@ -42,32 +40,33 @@ function formalWork(src: string): string {
     : `provide ${text[0]?.toLowerCase()}${text.slice(1)}`;
 }
 
+function serviceLocationFromAnswer(raw: string, role: SlaRole): "customer_premises" | "provider_premises" | "remote" | "hybrid" | null {
+  const text = raw.toLowerCase().trim();
+  if (/\b(?:both|hybrid)\b/.test(text)) return "hybrid";
+  if (/\b(?:online|remote(?:ly)?)\b/.test(text)) return "remote";
+  if (role === "provider") {
+    if (/\b(?:their|client|customer)\b/.test(text)) return "customer_premises";
+    if (/\b(?:our|my|provider)\b/.test(text)) return "provider_premises";
+  } else {
+    if (/\b(?:our|my|customer)\b/.test(text)) return "customer_premises";
+    if (/\b(?:their|client|provider)\b/.test(text)) return "provider_premises";
+  }
+  if (/\bsite\b/.test(text)) return "customer_premises";
+  if (/\bown place\b/.test(text)) return role === "provider" ? "provider_premises" : "customer_premises";
+  return null;
+}
+
 function parseDraftTerms(value: unknown): SlaDraftTermsInput | null {
   const draftTerms = record(value);
-  if (!draftTerms || !exactKeys(draftTerms, ["supportHours", "serviceHours", "responseTimes", "uptimeTarget"])) return null;
-  const responseTimes = record(draftTerms.responseTimes);
-  if (!responseTimes || !exactKeys(responseTimes, ["p1Response", "p1Resolution", "p2Response", "p2Resolution"])) return null;
-  const texts = [draftTerms.supportHours, draftTerms.serviceHours, responseTimes.p1Response, responseTimes.p1Resolution, responseTimes.p2Response, responseTimes.p2Resolution];
-  if (!texts.every((item) => typeof item === "string" && item.trim().length >= 2 && item.length <= 120)) return null;
-  if (draftTerms.uptimeTarget !== "none" && draftTerms.uptimeTarget !== "99" && draftTerms.uptimeTarget !== "99.5" && draftTerms.uptimeTarget !== "99.9") return null;
-  return {
-    supportHours: draftTerms.supportHours as string,
-    serviceHours: draftTerms.serviceHours as string,
-    responseTimes: {
-      p1Response: responseTimes.p1Response as string,
-      p1Resolution: responseTimes.p1Resolution as string,
-      p2Response: responseTimes.p2Response as string,
-      p2Resolution: responseTimes.p2Resolution as string,
-    },
-    uptimeTarget: draftTerms.uptimeTarget,
-  };
+  if (!draftTerms || !exactKeys(draftTerms, ["serviceHours"]) ||
+      typeof draftTerms.serviceHours !== "string" || draftTerms.serviceHours.trim().length < 2 || draftTerms.serviceHours.length > 120) return null;
+  return { serviceHours: draftTerms.serviceHours };
 }
 
 /** Builds a draft only from validated user answers and visible, accepted terms. */
 export function readSlaDraftInput(value: unknown, pack: SlaRulePack = DEFAULT_SLA_RULE_PACK): SlaDraftInputResult {
   const risk = readSlaRiskSubmission(value, pack);
-  if (!risk.ok) return { ok: false, issues: ["invalid_intake"] };
-  if (risk.reviewRequired) return { ok: false, issues: ["advisor_required"] };
+  if (!risk.ok || risk.reviewRequired) return { ok: false, issues: ["invalid_intake"] };
 
   const input = record(value);
   const preChat = input && record(input.preChat);
@@ -91,15 +90,12 @@ export function readSlaDraftInput(value: unknown, pack: SlaRulePack = DEFAULT_SL
   if (openTerms.length) return { ok: false, issues: ["open_terms"] };
 
   const providerMsmeAnswer = role === "provider" ? quickTaps.P3 : quickTaps.P3c;
-  if (providerMsmeAnswer !== "yes" && providerMsmeAnswer !== "no") return { ok: false, issues: ["provider_msme_unresolved"] };
+  const providerMsmeAnswered = providerMsmeAnswer === "yes" || providerMsmeAnswer === "no" || providerMsmeAnswer === "not_sure";
+  const providerMsme = providerMsmeAnswered ? providerMsmeAnswer : "not_sure";
 
-  const billingText = standardTerms.billing;
-  const billingFrequency = /quarter/i.test(billingText) ? "quarterly" : "monthly";
-  const billingTiming = /in advance/i.test(billingText) ? "in_advance" : "after_period";
-  const supportChannels = standardTerms.support === "Email and phone" ? "email_phone"
-    : standardTerms.support === "Email and a ticket portal" ? "email_portal"
-      : standardTerms.support === "WhatsApp only" ? "whatsapp_only" : null;
-  if (!supportChannels) return { ok: false, issues: ["support_channel_unresolved"] };
+  const billing = readSlaBillingChoice(standardTerms.billing);
+  const supportChannels = readSlaSupportChoice(standardTerms.support);
+  if (!billing || !supportChannels) return { ok: false, issues: ["support_or_billing_unresolved"] };
 
   const work = parsed.slots.service_description.raw;
   const deliverables = splitPlainScope(work).map(({ src }) => ({ src, text: formalWork(src), kind: "other" as const }));
@@ -115,12 +111,18 @@ export function readSlaDraftInput(value: unknown, pack: SlaRulePack = DEFAULT_SL
   const customerEntity = role === "customer" ? userEntity : otherEntity;
   const feeAmount = parsed.normalizedFeeAmount ?? termValue(parsed.slots.fee_amount);
   const feeUnit = parsed.slots.fee_unit.value;
+  const serviceLocation = serviceLocationFromAnswer(parsed.slots.onsite.raw, role);
+  const milestonesPerYear = input.milestonesPerYear === null
+    ? null
+    : typeof input.milestonesPerYear === "number" ? input.milestonesPerYear : null;
   const userCity = parsed.slots.user_city.value;
   const paymentDays = termValue(parsed.slots.payment_days);
   const initialTermMonths = termValue(parsed.slots.initial_term_months);
   const terminationNoticeDays = termValue(parsed.slots.termination_notice_days);
   const courtCity = standardTerms.courtCity.trim();
-  if (feeAmount === null || feeUnit === null || userCity === null || paymentDays === null || initialTermMonths === null || terminationNoticeDays === null || courtCity.length < 2) {
+  if (feeAmount === null || feeUnit === null || userCity === null || paymentDays === null || initialTermMonths === null || terminationNoticeDays === null || courtCity.length < 2 ||
+      serviceLocation === null ||
+      (feeUnit === "milestone") !== (milestonesPerYear !== null)) {
     return { ok: false, issues: ["draft_terms_incomplete"] };
   }
 
@@ -132,6 +134,7 @@ export function readSlaDraftInput(value: unknown, pack: SlaRulePack = DEFAULT_SL
       otherName: preChat.otherName,
       userEmail: "",
       userCity,
+      milestonesPerYear,
       category: input.category as SlaCategory,
       providerEntity,
       customerEntity,
@@ -146,18 +149,16 @@ export function readSlaDraftInput(value: unknown, pack: SlaRulePack = DEFAULT_SL
         effectiveDate: { value: null, provenance: "blank_ok" },
         initialTermMonths: { value: initialTermMonths, provenance: parsed.slots.initial_term_months.provenance as SlaProvenance },
         supportChannels: { value: supportChannels, provenance: "proposed" },
-        supportHours: { value: terms.supportHours, provenance: "stated" },
         serviceHours: { value: terms.serviceHours, provenance: "stated" },
+        serviceLocation: { value: serviceLocation, provenance: parsed.slots.onsite.provenance as SlaProvenance },
         paymentDays: { value: paymentDays, provenance: parsed.slots.payment_days.provenance as SlaProvenance },
         terminationNoticeDays: { value: terminationNoticeDays, provenance: parsed.slots.termination_notice_days.provenance as SlaProvenance },
         courtCity: { value: courtCity, provenance: "proposed" },
-        uptimeTarget: { value: terms.uptimeTarget, provenance: "proposed" },
-        responseTimes: { value: terms.responseTimes, provenance: "stated" },
         feeAmount: { value: feeAmount, provenance: parsed.slots.fee_amount.provenance as SlaProvenance },
         feeUnit: { value: feeUnit, provenance: parsed.slots.fee_unit.provenance as SlaProvenance },
-        billingFrequency: { value: billingFrequency, provenance: "proposed" },
-        billingTiming: { value: billingTiming, provenance: "proposed" },
-        providerMsme: { value: providerMsmeAnswer, provenance: "stated" },
+        billingFrequency: { value: billing.frequency, provenance: "proposed" },
+        billingTiming: { value: billing.timing, provenance: "proposed" },
+        providerMsme: { value: providerMsme, provenance: providerMsmeAnswered ? "stated" : "proposed" },
       },
     },
   };

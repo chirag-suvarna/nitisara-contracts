@@ -100,19 +100,19 @@ This Agreement starts on {{effective_date}} and continues for {{initial_term_mon
 
 Not included: {{exclusions_list}}.
 
-The Services are provided during {{service_hours}}.
+The Services are delivered {{service_location}} and are available during {{service_hours}}.
 
 **Part B: Service levels**
 
 | Service level | Target |
 | --- | --- |
-| `[IF sl_uptime]` Uptime: the share of the service hours in a month in which the Services are working | At least {{uptime_target}} percent |
+| Uptime commitment | {{uptime_commitment}} |
 | Urgent problem: the Services are not working | Reply within {{p1_response}}; fix within {{p1_resolution}} |
 | Other problem | Reply within {{p2_response}}; fix within {{p2_resolution}} |
 
 **Part C: Fees**
 
-INR {{fee_amount}} per {{fee_unit}}, plus GST where payable, invoiced {{billing_frequency}} {{billing_timing}}.
+INR {{fee_amount}} per {{fee_unit}}{{milestones_per_year_suffix}}, plus GST where payable, invoiced {{billing_frequency}} {{billing_timing}}.
 
 ### Signatures
 

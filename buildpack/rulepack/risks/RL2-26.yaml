@@ -1,5 +1,5 @@
 id: RL2-26
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Hold back a GST invoice for 180 days and you repay the credit
 shown_to: the user, on their own duties
 trigger: role == 'customer' && user_entity in ['company', 'llp']

@@ -14,6 +14,7 @@
   "billing_frequency": "monthly",
   "billing_timing": "after_period",
   "payment_days": 45,
+  "service_location": "customer_premises",
   "support_channels": "email_phone",
   "termination_notice_days": 30,
   "onsite": true,

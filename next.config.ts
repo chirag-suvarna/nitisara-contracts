@@ -7,8 +7,16 @@ const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  compress: true,
   allowedDevOrigins: ["127.0.0.1"],
   devIndicators: false,
+  async headers() {
+    const cache = "public, max-age=86400, stale-while-revalidate=604800";
+    return [
+      { source: "/media/:path*", headers: [{ key: "Cache-Control", value: cache }, { key: "Vary", value: "Accept-Encoding" }] },
+      { source: "/mark.svg", headers: [{ key: "Cache-Control", value: cache }] },
+    ];
+  },
   turbopack: {
     root: rootDirectory,
   },

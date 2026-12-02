@@ -1,5 +1,5 @@
 id: RL2-35
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your fee is fixed even if your costs rise
 shown_to: provider in a labour-heavy category, or on a term of 24 months or more.
 trigger: role == 'provider' && (category in ['facility', 'staffing', 'bpo', 'logistics'] || initial_term_months >= 24)

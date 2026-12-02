@@ -84,7 +84,7 @@ deal_slots:   # source: paragraph = a blank; model = read from the work blank; c
   - {id: onsite, code: C6, required: true, source: paragraph}
   - {id: fee_amount, code: F1, required: true, source: paragraph, note: "Rupees, before GST. Clause 4.1 fixes fees as exclusive of GST."}
   - {id: fee_unit, code: F2, required: true, source: paragraph, enum: [month, year, milestone], default: month}
-  - {id: milestones_per_year, source: followup, default: 4, note: "ASSUMPTION (OI-07)."}
+  - {id: milestones_per_year, source: followup, required_when: "a.fee_unit == 'milestone'", min: 1, max: 52, note: "No default; ask for the expected annual count."}
   - {id: payment_days, code: F5, source: paragraph, proposed_if_open: 30, rule: "if provider_msme == 'yes', never above 45"}
   - {id: initial_term_months, code: C8, source: paragraph, proposed_if_open: 12}
   - {id: termination_notice_days, code: I4, source: paragraph, proposed_if_open: 60}

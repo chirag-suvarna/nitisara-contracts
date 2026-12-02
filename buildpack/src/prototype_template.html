@@ -172,12 +172,13 @@ const STEPS = [
   {k:"term", kind:"deal", q:"For how long?", chips:[[6,"6 months"],[12,"12 months"],[24,"24 months"],[36,"36 months"]]},
   {k:"feeAmount", kind:"deal", q:"What is the fee, before GST, in rupees?", num:true},
   {k:"feeUnit", kind:"deal", q:"Per what?", chips:[["month","Per month"],["milestone","Per milestone"],["year","Per year"]]},
+  {k:"milestonesPerYear", kind:"deal", q:"How many milestones do you expect in a year?", num:true, min:1, max:52, ask:x=>x.feeUnit==="milestone"},
   {k:"billing", kind:"deal", q:"How is it billed?", chips:[["monthly|after the period","Monthly, after the period"],["monthly|in advance","Monthly, in advance"],["quarterly|after the period","Quarterly, after the period"],["quarterly|in advance","Quarterly, in advance"]]},
   {k:"paymentDays", kind:"deal", q:"How many days does the customer have to pay each invoice?", chips:[[7,"7"],[15,"15"],[30,"30"],[45,"45"],[60,"60"]]},
   {k:"uptime", kind:"deal", q:"Is an uptime percentage promised?", chips:[["none","No uptime promise"],["99","99.0%"],["99.5","99.5%"],["99.9","99.9%"]], ask:x=>["saas","it_support","software"].includes(x.category)},
   {k:"channels", kind:"deal", q:"How will problems be reported?", chips:[["email and phone","Email and phone"],["email and a ticket portal","Email and ticket portal"],["WhatsApp","WhatsApp only"]]},
   {k:"notice", kind:"deal", q:"How much notice to end the agreement without a reason?", chips:[[15,"15 days"],[30,"30 days"],[60,"60 days"],[90,"90 days"]]},
-  {k:"onsite", kind:"deal", q:"Will the provider's people work at the customer's premises?", chips:[[true,"Yes"],[false,"No, remotely"]], ask:x=>LABOUR_CATS.has(x.category)},
+  {k:"serviceLocation", kind:"deal", q:"Where will the service be delivered?", chips:[["customer_premises","At the customer's premises"],["provider_premises","At the provider's premises"],["remote","Remotely"],["hybrid","At the customer's premises and remotely"]]},
   {k:"personalData", kind:"deal", q:"Will the provider see personal data of the customer's own customers, staff or users?", chips:[["no","No"],["contact","Only business contact details"],["yes","Yes"]], ask:x=>["it_support","saas","software","bpo","staffing","consulting","agency"].includes(x.category)},
   {k:"userCity", kind:"deal", q:"Which city is your business in?", text:"e.g. Navi Mumbai"},
   {k:"courtCity", kind:"deal", q:"Disputes go to the courts of one city. Which?", chipsFn:x=>[[x.userCity,`${x.userCity} (yours)`],["__other","The other side's city"]]},
@@ -200,7 +201,13 @@ const STEPS = [
 function annual(x){
   const a = Number(x.feeAmount||0);
   if (x.feeUnit==="year") return a;
-  if (x.feeUnit==="milestone") return a*4;
+  if (x.feeUnit==="milestone") {
+    const count = x.milestonesPerYear;
+    if (!Number.isInteger(count) || count < 1 || count > 52) {
+      throw new Error("Enter an expected milestone count from 1 to 52 per year.");
+    }
+    return a*count;
+  }
   return a*12;
 }
 
@@ -247,25 +254,58 @@ function askStep(s){
       b.onclick=()=>answer(s,v,l); w.appendChild(b);
     });
     box.appendChild(w);
+    setTimeout(()=>w.querySelector("button")?.focus(),0);
   } else {
     const r=document.createElement("form"); r.className="row";
     const inp = document.createElement(s.area?"textarea":"input");
-    if (s.num){ inp.type="number"; inp.min="1"; inp.placeholder="e.g. 75000"; }
-    else if (s.date){ inp.type="date"; inp.value=new Date().toISOString().slice(0,10); }
+    inp.setAttribute("aria-label", q);
+    if (s.num){ inp.type="number"; inp.min=s.k==="feeAmount"?"0.01":String(s.min||1); inp.step=s.k==="feeAmount"?"0.01":"1"; if(s.max) inp.max=String(s.max); inp.placeholder=s.k==="milestonesPerYear"?"1 to 52":"e.g. 75000 or 75000.50"; }
+    else if (s.date){ inp.type="date"; inp.value=localDateInputValue(); }
     else if (!s.area){ inp.type="text"; inp.placeholder=s.text||""; }
     else { inp.placeholder="e.g. Monthly social media management: 12 posts, 4 reels, ad campaign setup and a monthly report."; }
     const go=document.createElement("button"); go.className="primary"; go.textContent="Send"; go.type="submit";
     r.appendChild(inp); r.appendChild(go);
-    r.onsubmit=(e)=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; answer(s, s.num?Number(v):v, s.num?Number(v).toLocaleString("en-IN"):v);};
+    r.onsubmit=(e)=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; const n=Number(v); let value=n, exactPaise=null; if(s.num){ if(!Number.isFinite(n)||n<(s.k==="feeAmount"?0.01:(s.min||1))||(s.max&&n>s.max)) return; if(s.k==="feeAmount"){ exactPaise=feePaise(v); if(exactPaise===null) return; value=exactPaise/100; } else if(!Number.isSafeInteger(n)) return; } answer(s, s.num?value:v, s.num?(s.k==="feeAmount"?formatPaise(exactPaise):value.toLocaleString("en-IN")):v, exactPaise);};
     box.appendChild(r);
     if (s.k==="userName"||s.k==="otherName"){ const h=document.createElement("div"); h.className="hint"; h.textContent="No address, PAN, GSTIN, CIN or signatory needed. Those are dotted lines filled in at signing."; box.appendChild(h); }
     setTimeout(()=>inp.focus(),0);
   }
 }
 
-function answer(s, v, label){
+function feePaise(value){
+  const match=/^(?:(\d+)(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(value);
+  if(!match) return null;
+  const whole=match[1]||"0";
+  const fraction=(match[2]??match[3]??"").padEnd(2,"0");
+  const paise=Number(whole+fraction);
+  return Number.isSafeInteger(paise)&&paise>0?paise:null;
+}
+
+function formatPaise(paise){
+  if(!Number.isSafeInteger(paise)||paise<0) return "0";
+  const value=BigInt(paise), rupees=value/100n, remainder=value%100n;
+  const decimal=remainder===0n?"":"."+remainder.toString().padStart(2,"0");
+  return rupees.toLocaleString("en-IN")+decimal;
+}
+
+function feeAmountText(){
+  const paise=Number.isSafeInteger(p.feeAmountPaise)?p.feeAmountPaise:feePaise(String(p.feeAmount??0));
+  return paise===null?"0":formatPaise(paise);
+}
+
+function localDateInputValue(date=new Date()){
+  const year=date.getFullYear(), month=String(date.getMonth()+1).padStart(2,"0"), day=String(date.getDate()).padStart(2,"0");
+  return `${year}-${month}-${day}`;
+}
+
+function answer(s, v, label, exactPaise=null){
   bubble(label,"user");
   p[s.k]=v; counts[s.kind]++; updateCounts();
+  if(s.k==="feeAmount"){
+    const paise=exactPaise??feePaise(String(v));
+    if(paise===null) delete p.feeAmountPaise;
+    else p.feeAmountPaise=paise;
+  }
   log.push({kind:s.kind,k:s.k,v});
   if (s.k==="courtCity" && v!=="__other") p.courtCityFinal=v;
   if (s.k==="courtOther") p.courtCityFinal=v;
@@ -293,16 +333,22 @@ function derive(x){
   d.monthly = d.annual/12;
   const [freq,timing] = (x.billing||"monthly|after the period").split("|");
   d.billingFreq=freq; d.billingTiming=timing;
-  const A = timing==="after the period" ? (freq==="quarterly"?3:1) : 0;
-  d.creditExposure = d.monthly*(A+(Number(x.paymentDays)+7)/30);
+  const cadenceMonths=freq==="quarterly"?3:1;
+  const A = timing==="after the period"
+    ? (x.feeUnit==="milestone"?Math.max(12/Number(x.milestonesPerYear),cadenceMonths):cadenceMonths)
+    : 0;
+  d.selectedPaymentDays=Number(x.paymentDays);
+  d.paymentDays=x.msme==="yes"?Math.min(d.selectedPaymentDays,45):d.selectedPaymentDays;
+  d.creditExposure = d.monthly*(A+(d.paymentDays+7)/30);
   d.cap = d.monthly*12; d.superCap = d.cap*2;
   d.noticeCost = d.monthly*Number(x.notice)/30;
-  d.term = Number(x.term); d.notice=Number(x.notice); d.paymentDays=Number(x.paymentDays);
+  d.term = Number(x.term); d.notice=Number(x.notice);
   d.scopeShort = (x.serviceDesc||"").length < 300;
   d.milestones = x.feeUnit==="milestone";
   d.slUptime = x.uptime && x.uptime!=="none";
   d.chatOnly = x.channels==="WhatsApp";
-  d.onsite = !!x.onsite;
+  d.serviceLocation = x.serviceLocation;
+  d.onsite = x.serviceLocation ? ["customer_premises","hybrid"].includes(x.serviceLocation) : !!x.onsite;
   d.pd = x.personalData||"no";
   d.sensitive = x.sensitive && x.sensitive!=="none" && x.sensitive!=="abroad";
   d.abroad = x.sensitive==="abroad";
@@ -363,6 +409,7 @@ const RULES = {
 const RANK = {Critical:0,Serious:1,Notable:2};
 
 function inr(n){ return Math.round(n).toLocaleString("en-IN"); }
+function inrAmount(n){ const paise=feePaise(String(n)); return paise===null?"0":formatPaise(paise); }
 
 function vars(d){
   const ent = {prop:"sole proprietor",partnership:"partnership firm",pvt:"company",llp:"limited liability partnership",trust:"trust or society"};
@@ -370,7 +417,7 @@ function vars(d){
     provider_name:d.providerName, customer_name:d.customerName, other_party_name:p.otherName, user_party_name:p.userName,
     court_city:d.courtCity, user_city:d.userCity, cap_amount:inr(d.cap), super_cap_amount:inr(d.superCap),
     credit_exposure:inr(d.creditExposure), notice_cost:inr(d.noticeCost), annual_fee_value:inr(d.annual), msme_rate:"17.25",
-    fee_amount:inr(p.feeAmount||0), initial_term_months:d.term, termination_notice_days:d.notice, breach_notice_hours:d.breachHours,
+    fee_amount:feeAmountText(), initial_term_months:d.term, termination_notice_days:d.notice, breach_notice_hours:d.breachHours,
     user_entity_type:ent[d.userEntity]||"business", data_principal_categories:"customers, staff or users",
     sensitive_data_categories: d.sensitive ? p.sensitive : "personal data", group_role: p.group||"be involved",
     subcontractor_names:"freelancers or sub-contractors",
@@ -469,8 +516,10 @@ function draftView(){
   const p1 = it ? ["1 hour","8 hours"] : ["4 hours","24 hours"];
   const p2 = it ? ["4 hours","2 Business Days"] : ["1 Business Day","5 Business Days"];
   const hours = d.category==="saas" ? "24 hours a day, 7 days a week" : "Monday to Saturday, 10:00 to 18:00, except public holidays";
-  const start = p.startDate ? new Date(p.startDate).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}) : "";
+  const start = p.startDate ? new Date(p.startDate).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}) : "";
   const unit = {month:"month",milestone:"milestone",year:"year"}[p.feeUnit]||"month";
+  const milestoneSuffix = p.feeUnit==="milestone" ? ` (expected ${p.milestonesPerYear} milestones per year)` : "";
+  const serviceLocation = {customer_premises:"at the Customer's premises",provider_premises:"at the Service Provider's premises",remote:"remotely",hybrid:"partly at the Customer's premises and partly remotely"}[p.serviceLocation]||"as agreed by the parties";
   const providerEmail = d.role==="P" ? F(p.email) : DOTS, customerEmail = d.role==="C" ? F(p.email) : DOTS;
   return `<p class="note">The client's copy. Filled values are highlighted; dotted lines are completed at signing. In the live product the service description is rewritten into numbered clauses.</p>
 <div class="doc">
@@ -491,7 +540,7 @@ function draftView(){
 <h3>4. Fees and payment</h3>
 <p>4.1 The Customer shall pay the fees in Part C of the Schedule. The fees do not include goods and services tax (GST). Wherever GST is payable on the Services, the Customer shall pay it in addition at the applicable rate, against a valid tax invoice. This includes GST shown on a revised invoice that the law allows the Service Provider to issue after it registers for GST.</p>
 <p>4.2 The Customer may deduct tax at source as the law requires and shall give the Service Provider the certificate for it. An amount deducted and deposited counts as paid.</p>
-<p>4.3 The Customer shall pay each invoice within ${F(msme?Math.min(d.paymentDays,45):d.paymentDays)} days of receiving it.</p>
+<p>4.3 The Customer shall pay each invoice within ${F(d.paymentDays)} days of receiving it.</p>
 <p>4.4 ${msme?`The Service Provider has told the Customer that it is registered as a micro or small enterprise under the Micro, Small and Medium Enterprises Development Act, 2006 (Udyam Registration Number: ${DOTS}). Payment shall be made within the time that Act requires, and late payment carries interest as that Act provides.`:`An undisputed amount paid late carries simple interest at ${F("18")} percent a year from the due date until it is paid.`}</p>
 <p>4.5 If the Customer disagrees with an invoice, it shall say so in writing within 15 days, giving reasons, and pay the part that is not disputed on time.</p>
 <p>4.6 If an undisputed amount is still unpaid after its due date, the Service Provider may give the Customer written notice that it will suspend the Services unless the amount is paid within 7 days. If the amount is still unpaid at the end of those 7 days, the Service Provider may suspend the Services until it is paid, and shall resume them within 2 Business Days after payment is received. A suspension under this clause is not a breach by the Service Provider, and the service levels do not apply while it lasts.</p>
@@ -525,14 +574,14 @@ function draftView(){
 <p><b>Part A: Services</b></p>
 <p>${F(p.serviceDesc||"")}</p>
 <p>Not included: ${F(p.exclusions||"")}.</p>
-<p>The Services are provided during ${F(hours)}.</p>
+<p>The Services are delivered ${F(serviceLocation)} and are available during ${F(hours)}.</p>
 <p><b>Part B: Service levels</b></p>
 <table><tr><th>Service level</th><th>Target</th></tr>
-${d.slUptime?`<tr><td>Uptime: the share of the service hours in a month in which the Services are working</td><td>At least ${F(p.uptime)} percent</td></tr>`:""}
+${d.slUptime?`<tr><td>Uptime commitment</td><td>At least ${F(p.uptime)}% of service hours each calendar month</td></tr>`:`<tr><td>Uptime commitment</td><td>No commitment</td></tr>`}
 <tr><td>Urgent problem: the Services are not working</td><td>Reply within ${F(p1[0])}; fix within ${F(p1[1])}</td></tr>
 <tr><td>Other problem</td><td>Reply within ${F(p2[0])}; fix within ${F(p2[1])}</td></tr></table>
 <p><b>Part C: Fees</b></p>
-<p>INR ${F(inr(p.feeAmount||0))} per ${F(unit)}, plus GST where payable, invoiced ${F(d.billingFreq)} ${F(d.billingTiming)}.</p>
+<p>INR ${F(feeAmountText())} per ${F(unit)}${esc(milestoneSuffix)}, plus GST where payable, invoiced ${F(d.billingFreq)} ${F(d.billingTiming)}.</p>
 <h3>Signatures</h3>
 <table><tr><th></th><th>Service Provider</th><th>Customer</th></tr>
 <tr><td>Name of party</td><td>${F(d.providerName)}</td><td>${F(d.customerName)}</td></tr>
@@ -553,7 +602,7 @@ function traceView(){
   const d=result.d; const firedIds=new Set(result.fired.map(r=>r.id));
   let rows = ENTRIES.map(e=>`<tr><td>${e.id}</td><td>${esc(e.title)}</td><td>${esc(e.fires||"")}</td><td class="${firedIds.has(e.id)?"fired":"notfired"}">${firedIds.has(e.id)?"Fires":"No"}</td></tr>`).join("");
   const shown = {role:d.role, user_entity:d.userEntity, customer_is_company:d.customerCompany, category:d.category, annual_fee:d.annual,
-    billing:`${d.billingFreq}, ${d.billingTiming}`, payment_days:d.paymentDays, credit_exposure:Math.round(d.creditExposure), cap_amount:d.cap,
+    billing:`${d.billingFreq}, ${d.billingTiming}`, payment_days:d.paymentDays, payment_days_selected:d.selectedPaymentDays, credit_exposure:Math.round(d.creditExposure), cap_amount:d.cap,
     term_months:d.term, notice_days:d.notice, uptime_promised:d.slUptime, messaging_only:d.chatOnly, onsite:d.onsite, personal_data:d.pd,
     sensitive:d.sensitive, data_abroad:d.abroad, msme:d.msme, their_arbitration:d.theirArb, security_asked:d.security, group:d.group,
     guards:d.guards, subcontractors:d.subs, core_work:d.core, provider_gst_registered:d.providerGst, user_city:d.userCity, court_city:d.courtCity, scope_short:d.scopeShort};
@@ -567,17 +616,17 @@ const PRESETS = {
   agency:{role:"P",userName:"Pixel Lane Studio",otherName:"Harbour Foods Private Limited",email:"hello@pixellane.in",category:"agency",
     serviceDesc:"Monthly social media management: 12 posts and 4 reels a month, paid ad campaign setup and a monthly report.",
     exclusions:"ad spend, photo shoots and influencer fees",startDate:"2026-12-01",term:12,feeAmount:75000,feeUnit:"month",billing:"monthly|after the period",
-    paymentDays:30,channels:"WhatsApp",notice:30,personalData:"contact",userCity:"Navi Mumbai",courtCity:"__other",courtOther:"Bengaluru",
+    paymentDays:30,channels:"WhatsApp",notice:30,serviceLocation:"remote",personalData:"contact",userCity:"Navi Mumbai",courtCity:"__other",courtOther:"Bengaluru",
     entity:"prop",msme:"notsure",theirPaper:"no",custType:"none",security:false,group:"no",subs:true},
   saas:{role:"C",userName:"Veda Clinics Pvt Ltd",otherName:"CloudNest Technologies LLP",email:"ops@vedaclinics.in",category:"saas",
     serviceDesc:"Hosted patient appointment and billing software for 6 clinics, with data backups, updates and support.",
     exclusions:"custom development and data migration from the old system",startDate:"2026-12-15",term:24,feeAmount:150000,feeUnit:"month",billing:"quarterly|in advance",
-    paymentDays:30,uptime:"99.9",channels:"email and a ticket portal",notice:60,personalData:"yes",userCity:"Pune",courtCity:"__other",courtOther:"Bengaluru",
+    paymentDays:30,uptime:"99.9",channels:"email and a ticket portal",notice:60,serviceLocation:"remote",personalData:"yes",userCity:"Pune",courtCity:"__other",courtOther:"Bengaluru",
     msme:"yes",theirPaper:"arb",custType:"none",sensitive:"health records",group:"no"},
   facility:{role:"P",userName:"Shree Ganesh Facility Services",otherName:"Orbit Malls Limited",email:"accounts@shreeganeshfs.in",category:"facility",
     serviceDesc:"Housekeeping and security for one shopping mall: 40 housekeeping staff and 12 security guards in three shifts, with daily checklists.",
     exclusions:"cleaning chemicals beyond the agreed list, pest control",startDate:"2026-11-20",term:24,feeAmount:300000,feeUnit:"month",billing:"monthly|after the period",
-    paymentDays:45,channels:"email and phone",notice:30,onsite:true,userCity:"Thane",courtCity:"Thane",
+    paymentDays:45,channels:"email and phone",notice:30,serviceLocation:"customer_premises",userCity:"Thane",courtCity:"Thane",
     entity:"partnership",firmRegistered:"no",msme:"yes",theirPaper:"noarb",custType:"none",security:true,group:"no",guards:true,gstReg:true}
 };
 function runPreset(key){
@@ -596,7 +645,7 @@ function runPreset(key){
     let label = v;
     const ch=(s.chipsFn?s.chipsFn(p):s.chips);
     if (ch){ const f=ch.find(c=>String(c[0])===String(v)); if(f) label=f[1]; }
-    if (s.num) label = Number(v).toLocaleString("en-IN");
+    if (s.num) label = s.k==="feeAmount"?inrAmount(v):Number(v).toLocaleString("en-IN");
     bubble(String(label),"user");
     p[s.k]=v; counts[s.kind]++;
     if (s.k==="courtCity" && v!=="__other") p.courtCityFinal=v;

@@ -11,7 +11,7 @@ export const CATEGORIES = [
   "Personal",
 ] as const;
 
-export type CatalogSort = "popular" | "az" | "za" | "quick" | "pages-asc" | "pages-desc" | "newest";
+export type CatalogSort = "recommended" | "popular" | "az" | "za" | "quick" | "pages-asc" | "pages-desc" | "newest";
 
 export function asTemplate(value: ContractTemplate | object): ContractTemplate {
   return value as ContractTemplate;
@@ -53,6 +53,7 @@ export function filterTemplates(
       || `${item.name} ${item.cat} ${item.desc}`.toLowerCase().includes(query));
   }
   const sort = input.sort || "popular";
+  if (sort === "recommended") return list;
   if (sort === "az") list.sort((a, b) => a.name.localeCompare(b.name));
   else if (sort === "za") list.sort((a, b) => b.name.localeCompare(a.name));
   else if (sort === "quick") list.sort((a, b) => a.mins - b.mins);

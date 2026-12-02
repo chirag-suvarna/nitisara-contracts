@@ -1,5 +1,5 @@
 id: RL2-03
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: As a proprietor or partner, the liability limits are your personal limits
 shown_to: provider that is a sole proprietor or partnership firm.
 trigger: role == 'provider' && user_entity in ['proprietorship', 'partnership']

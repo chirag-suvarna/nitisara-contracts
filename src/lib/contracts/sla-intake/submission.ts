@@ -1,19 +1,14 @@
-import { DEFAULT_SLA_RULE_PACK, evaluateSlaEngine, type SlaEngineAnswers, type SlaRulePack } from "./engine";
+import { DEFAULT_SLA_RULE_PACK, evaluateSlaEngine, type SlaEngineAnswers, type SlaRisk, type SlaRulePack } from "./engine";
 import { readD1Selection, selectQuickTaps, type D1Choice, type SlaCategory } from "./probes";
 import { readSlaParagraph, type BlankAnswer, type SlaBlankId, type SlaRole } from "./paragraph";
 import { classifyScope, splitPlainScope } from "./scope";
 import { detectGuards } from "./guards";
+import { readSlaBillingChoice, readSlaSupportChoice } from "./service-levels";
 
 const CATEGORIES: readonly SlaCategory[] = ["it_support", "saas", "software", "bpo", "facility", "logistics", "agency", "consulting", "staffing"];
 const CUSTOMER_TYPES = ["none", "bank_nbfc", "insurer", "sebi", "telecom", "government", "abroad", "consumer"] as const;
 const TAP_IDS = ["P1", "P2", "P3", "P9b", "D1", "P9c", "P8", "P3c", "P7"] as const;
 const ENTITY_ANSWERS = ["partnership", "proprietorship", "company", "llp", "trust_society"] as const;
-const BILLING_CHOICES = [
-  "Monthly, after each month",
-  "Monthly, in advance",
-  "Quarterly, after each quarter",
-  "Quarterly, in advance",
-] as const;
 const ENUM_ANSWERS: Readonly<Record<string, readonly string[]>> = {
   P2: ["yes", "no", "not_sure"], P3: ["yes", "no", "not_sure"], P3c: ["yes", "no", "not_sure"],
   P8: ["no", "pay", "receive_direct"],
@@ -33,6 +28,13 @@ function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[])
 
 function validName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length >= 2 && value.length <= 160;
+}
+
+function validDraftTerms(value: unknown): boolean {
+  if (value === undefined) return true;
+  const terms = record(value);
+  return Boolean(terms && Reflect.ownKeys(terms).length === 1 && Reflect.ownKeys(terms)[0] === "serviceHours" &&
+    typeof terms.serviceHours === "string" && terms.serviceHours.length <= 120);
 }
 
 function readTaps(value: unknown): Record<string, string | boolean | readonly D1Choice[]> | null {
@@ -57,8 +59,10 @@ function readTaps(value: unknown): Record<string, string | boolean | readonly D1
   return output;
 }
 
+export type SlaIntakeError = "service_too_short" | "place_too_short" | "term_out_of_range";
+
 export type SlaRiskSubmission =
-  | { ok: false }
+  | { ok: false; error?: SlaIntakeError }
   | { ok: true; reviewRequired: true }
   | { ok: true; reviewRequired: false; answers: SlaEngineAnswers };
 
@@ -77,13 +81,23 @@ export function readSlaRiskSubmission(value: unknown, pack: SlaRulePack = DEFAUL
       !standardTerms || !hasOnlyKeys(standardTerms, ["billing", "courtCity", "support"]) ||
       typeof category !== "string" || !CATEGORIES.includes(category as SlaCategory) || !taps ||
       !CUSTOMER_TYPES.includes(input.customerType as (typeof CUSTOMER_TYPES)[number]) || input.confirmedScope !== true || input.acceptedStandards !== true) return { ok: false };
+  if (input.customerType === "none" && !validDraftTerms(input.draftTerms)) return { ok: false };
 
   const role = preChat.role as SlaRole;
   const parsed = readSlaParagraph(answers as Partial<Record<SlaBlankId, BlankAnswer>>, role, true);
   if (!parsed.ok || parsed.paragraph.unreadable.length > 0) return { ok: false };
-  if (input.customerType !== "none") return { ok: true, reviewRequired: true };
 
   const slot = parsed.paragraph.slots;
+  if (slot.service_description.raw.trim().length < 2) return { ok: false, error: "service_too_short" };
+  if (slot.user_city.raw.trim().length < 2) return { ok: false, error: "place_too_short" };
+  const paymentDays = slot.payment_days.value;
+  const termMonths = slot.initial_term_months.value;
+  const noticeDays = slot.termination_notice_days.value;
+  if ((paymentDays !== null && (paymentDays < 0 || paymentDays > 180))
+    || (typeof termMonths === "number" && (termMonths < 1 || termMonths > 120))
+    || (noticeDays !== null && (noticeDays < 0 || noticeDays > 365))) {
+    return { ok: false, error: "term_out_of_range" };
+  }
   const milestonesPerYear = input.milestonesPerYear;
   if (milestonesPerYear !== null && (typeof milestonesPerYear !== "number" || !Number.isInteger(milestonesPerYear) || milestonesPerYear < 1 || milestonesPerYear > 52)) return { ok: false };
   if (slot.fee_unit.value === "milestone" && milestonesPerYear === null) return { ok: false };
@@ -102,16 +116,10 @@ export function readSlaRiskSubmission(value: unknown, pack: SlaRulePack = DEFAUL
   const scope = classifyScope(lines, slot.fee_unit.value ?? "month", category);
   // Billing/support choices are code-owned options; free-form values are not treated as an engine fact.
   if (typeof standardTerms.billing !== "string" || typeof standardTerms.support !== "string" || typeof standardTerms.courtCity !== "string") return { ok: false };
-  const billingText = standardTerms.billing;
-  const supportText = standardTerms.support;
+  const billing = readSlaBillingChoice(standardTerms.billing);
+  const supportChannels = readSlaSupportChoice(standardTerms.support);
   const courtCity = standardTerms.courtCity.trim();
-  if (!BILLING_CHOICES.includes(billingText as (typeof BILLING_CHOICES)[number])) return { ok: false };
-  const billingFrequency = /\bquarter/i.test(billingText) ? "quarterly" : /\bmonth/i.test(billingText) ? "monthly" : null;
-  const billingTiming = /\bin advance\b/i.test(billingText) ? "in_advance" : /\bafter\b/i.test(billingText) ? "after_period" : null;
-  const supportChannels = supportText === "Email and phone" ? "email_phone"
-    : supportText === "Email and a ticket portal" ? "email_portal"
-      : supportText === "WhatsApp only" ? "whatsapp_only" : null;
-  if (!billingFrequency || !billingTiming || !supportChannels || courtCity.length < 2 || courtCity.length > 160) return { ok: false };
+  if (!billing || !supportChannels || courtCity.length < 2 || courtCity.length > 160) return { ok: false };
 
   const answersForEngine: Record<string, unknown> = {
     role,
@@ -124,12 +132,14 @@ export function readSlaRiskSubmission(value: unknown, pack: SlaRulePack = DEFAUL
     user_city: slot.user_city.raw.trim(),
     court_city: courtCity,
     exclusions: slot.exclusions.raw,
-    initial_term_months: slot.initial_term_months.value ?? undefined,
+    initial_term_months: typeof termMonths === "number" ? termMonths : termMonths === "until_terminated" ? 120 : undefined,
+    ...(termMonths === "until_terminated" ? { initial_term_open_ended: true } : {}),
     payment_days: slot.payment_days.value ?? undefined,
     termination_notice_days: slot.termination_notice_days.value ?? undefined,
     onsite: slot.onsite.value ?? undefined,
-    billing_frequency: billingFrequency,
-    billing_timing: billingTiming,
+    customer_type: input.customerType,
+    billing_frequency: billing.frequency,
+    billing_timing: billing.timing,
     support_channels: supportChannels,
     scope_state: scope.state,
     open_terms: parsed.paragraph.openTerms,
@@ -152,6 +162,7 @@ export function readSlaRiskSubmission(value: unknown, pack: SlaRulePack = DEFAUL
   if (guards.state !== "not_established") answersForEngine.guards = guards.state === "yes";
   const validated = evaluateSlaEngine(answersForEngine, {}, {}, pack);
   if (!validated) return { ok: false };
+  if (input.customerType !== "none") return { ok: true, reviewRequired: true };
   return { ok: true, reviewRequired: false, answers: answersForEngine as SlaEngineAnswers };
 }
 
@@ -161,12 +172,14 @@ export function evaluateSlaRiskSubmission(value: unknown, pack: SlaRulePack = DE
   if (submission.reviewRequired) return { reviewRequired: true as const, freeThree: [], otherRisks: [] };
   const result = evaluateSlaEngine(submission.answers, {}, {}, pack);
   if (!result) return null;
+  const levelForSeverity = (severity: SlaRisk["severity"]): "High" | "Medium" | "Low" =>
+    severity === "Critical" ? "High" : severity === "Serious" ? "Medium" : "Low";
   const freeThree = result.free_three.flatMap((id) => {
     const risk = result.ranked.find((item) => item.id === id);
-    return risk ? [{ id: risk.id, title: risk.title, text: risk.text }] : [];
+    return risk ? [{ id: risk.id, level: levelForSeverity(risk.severity), title: risk.title, text: risk.text }] : [];
   });
   const featured = new Set(result.free_three);
   const otherRisks = result.ranked.filter((risk) => risk.group === "other_side" && !featured.has(risk.id))
-    .map(({ id, title }) => ({ id, title }));
+    .map(({ id, severity, title, text }) => ({ id, level: levelForSeverity(severity), title, text }));
   return { reviewRequired: false as const, freeThree, otherRisks };
 }

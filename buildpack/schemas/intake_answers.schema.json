@@ -11,7 +11,27 @@
   "category",
   "service_description",
   "fee_amount",
+  "service_location",
   "user_city"
+ ],
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "fee_unit": {
+      "const": "milestone"
+     }
+    },
+    "required": [
+     "fee_unit"
+    ]
+   },
+   "then": {
+    "required": [
+     "milestones_per_year"
+    ]
+   }
+  }
  ],
  "additionalProperties": false,
  "properties": {
@@ -68,6 +88,8 @@
   },
   "fee_amount": {
    "type": "number",
+   "description": "Rupees before GST; the intake accepts up to two fractional decimal places and preserves paise.",
+   "multipleOf": 0.01,
    "exclusiveMinimum": 0
   },
   "fee_unit": {
@@ -75,6 +97,14 @@
     "month",
     "year",
     "milestone"
+   ]
+  },
+  "service_location": {
+   "enum": [
+    "customer_premises",
+    "provider_premises",
+    "remote",
+    "hybrid"
    ]
   },
   "milestones_per_year": {

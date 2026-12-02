@@ -1,5 +1,5 @@
 id: RL2-06
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: If the contractor does not pay its workers' wages or dues, you must
 shown_to: customer with the provider's workers on its premises.
 trigger: role == 'customer' && onsite && category in ['facility', 'staffing', 'bpo', 'logistics']

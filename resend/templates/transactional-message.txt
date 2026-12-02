@@ -1,0 +1,7 @@
+{{{TITLE}}}
+
+{{{MESSAGE}}}
+
+Open {{{APP_NAME}}}: {{{APP_URL}}}
+
+This is a service message from {{{APP_NAME}}}. If you were not expecting it, you can ignore this email.

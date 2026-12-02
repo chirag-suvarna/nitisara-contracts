@@ -43,11 +43,11 @@ export default async function ContractCategoryPage({ params }: RouteProps) {
           <p className={styles.eyebrow}>{category} · service agreement</p>
           <h1 className={styles.title}>A service agreement for the work you do.</h1>
           <p className={styles.lede}>
-            Explore {names}. Describe the deal in the guided intake and review its preliminary risks. Draft generation, saving, and delivery remain gated.
+            {names}. Log in to describe the deal. Saving and delivery stay off.
           </p>
           <div className={styles.actions}>
-            {templates[0] ? <Link className={styles.action} href={`/?template=${encodeURIComponent(templates[0].id)}`}>Fill in deal details <span aria-hidden="true">↗</span></Link> : null}
-            <Link className={styles.quietAction} href="/contracts">Agreement overview</Link>
+            {templates[0] ? <Link className={styles.action} href={`/?template=${encodeURIComponent(templates[0].id)}`}>Open guided intake</Link> : null}
+            <Link className={styles.quietAction} href="/contracts">All templates</Link>
           </div>
         </div>
       </section>
@@ -55,21 +55,12 @@ export default async function ContractCategoryPage({ params }: RouteProps) {
       <section className={styles.section} aria-labelledby="category-templates-title">
         <div className={styles.sectionHead}>
           <div>
-            <p className={styles.eyebrow}>Browse {category.toLowerCase()}</p>
             <h2 id="category-templates-title">Read the starting draft.</h2>
           </div>
-          <p>The detail page explains the agreement and its guided intake.</p>
         </div>
         <TemplateList templates={templates} />
       </section>
 
-      <section className={styles.closing}>
-        <div>
-          <h2>Review the draft for your situation.</h2>
-          <p>This agreement is a starting point. Check the details and ask an advocate to review it before signing.</p>
-        </div>
-        <Link className={styles.quietAction} href="/faq">Read common questions</Link>
-      </section>
       <JsonLd value={{
         "@context": "https://schema.org",
         "@type": "CollectionPage",

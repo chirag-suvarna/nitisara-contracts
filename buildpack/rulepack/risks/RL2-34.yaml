@@ -1,5 +1,5 @@
 id: RL2-34
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: The work can be passed to someone you never chose
 shown_to: customer of tech, creative, consulting or BPO work.
 trigger: role == 'customer' && category in ['software', 'agency', 'consulting', 'it_support', 'bpo', 'saas']

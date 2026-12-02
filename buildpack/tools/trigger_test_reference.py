@@ -39,7 +39,12 @@ def monthly_fee(p):
 
 
 def credit_exposure(p):
-    a = 1 if p["billing"] == "arrears" else 0
+    if p["billing"] != "arrears":
+        a = 0
+    elif p["fee_model"] == "milestones":
+        a = 12 / p["milestones_per_year"]
+    else:
+        a = 1
     return monthly_fee(p) * (a + (p["payment_days"] + 7) / 30)
 
 
@@ -263,7 +268,7 @@ def profile(i):
     personal = random.choices(["no", "contact", "yes"], [0.4, 0.3, 0.3])[0]
     if cat in {"saas", "bpo"}:
         personal = random.choice(["yes", "yes", "contact"])
-    return {
+    profile = {
         "id": i, "role": role, "category": cat, "annual_fee": annual,
         "user_entity": user_entity,
         "firm_registered": random.choice(["yes", "no", "notsure"]),
@@ -289,6 +294,10 @@ def profile(i):
         "their_arbitration": random.random() < 0.15,
         "customer_company": random.random() < 0.7,
     }
+    if profile["fee_model"] == "milestones":
+        # Synthetic parity profiles state one milestone per year unless a scenario says otherwise.
+        profile["milestones_per_year"] = 1
+    return profile
 
 
 profiles = [profile(i) for i in range(1, 31)]

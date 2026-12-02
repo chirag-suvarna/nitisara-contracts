@@ -1,5 +1,5 @@
 id: RL2-31
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your liability limit is a year's revenue, not a year's profit
 shown_to: provider that is a company or LLP.
 trigger: role == 'provider' && user_entity in ['company', 'llp']

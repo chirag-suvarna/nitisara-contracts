@@ -78,14 +78,14 @@ export function DocumentPreview({ model, plain, pages: savedPages }: { model: Do
   );
 }
 
-export function RiskNotes({ model, plain, risks }: { model: DocumentModel; plain: boolean; risks?: ReturnType<typeof risksFor> }) {
+export function RiskNotes({ model, plain, risks, heading, description }: { model: DocumentModel; plain: boolean; risks?: ReturnType<typeof risksFor>; heading?: string; description?: string }) {
   const items = risks ?? risksFor(model);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   return (
     <aside className={styles.risks} aria-label="Risks to check before signing">
-      <h4>Risks &amp; things to check before signing</h4>
-      <p>Every risk we spotted in this draft — tap a risk to read what it means.</p>
+      <h4>{heading ?? "Risks & things to check before signing"}</h4>
+      <p>{description ?? "Every risk we spotted in this draft — tap a risk to read what it means."}</p>
       <ul>
         {items.map((risk, index) => {
           const isOpen = expanded[index] ?? plain;

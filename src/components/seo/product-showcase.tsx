@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { PublicShowcaseItem } from "@/lib/seo/showcase";
 
 import styles from "./product-showcase.module.css";
+import { WorkspaceField } from "./workspace-field";
 
 function templateCopy(value: string) {
   return value.split(/(\{\{\s*[^}]+\}\})/g).map((part, index) =>
@@ -28,7 +29,6 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
   return (
     <section className={styles.section} aria-labelledby="product-showcase-title" data-testid="product-showcase">
       <div className={styles.sectionIntro}>
-        <p className={styles.eyebrow}>The contract workspace</p>
         <h2 id="product-showcase-title">Read the agreement before you make it yours.</h2>
         <p>{riskReviewAvailable
           ? "Inspect the supplied SLA wording, then see how your answers produce a preliminary, rule-based risk review."
@@ -37,15 +37,15 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
 
       <div className={styles.window}>
         <div className={styles.windowBar}>
-          <span className={styles.windowBrand}><span aria-hidden="true">§</span> Workspace</span>
-          <span className={styles.windowContext}>Service level agreement <i aria-hidden="true" /> Guest preview</span>
+          <span className={styles.windowBrand}><img src="/mark.svg" alt="" width={24} height={24} /> Workspace</span>
+          <span className={styles.windowContext}>Service level agreement <i aria-hidden="true" /> Guided intake</span>
           <span className={styles.windowDot} aria-hidden="true"><i /><i /><i /></span>
         </div>
 
         <div className={styles.workspace}>
           <aside className={styles.library} aria-label="Choose a contract to preview">
             <div className={styles.libraryHead}>
-              <div><span className={styles.microLabel}>SERVICE AGREEMENT</span><strong>Contract library</strong></div>
+              <div><span className={styles.microLabel}>Service agreement</span><strong>Contract library</strong></div>
               <span className={styles.count}>{items.length}</span>
             </div>
             <div className={styles.templateChoices}>
@@ -57,7 +57,7 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
                   aria-pressed={item.id === template.id}
                   onClick={() => { setSelectedId(item.id); setView("document"); }}
                 >
-                  <span className={styles.templateIcon} aria-hidden="true">§</span>
+                  <img className={styles.templateIcon} src="/mark.svg" alt="" width={28} height={28} />
                   <span className={styles.choiceCopy}>
                     <span>{item.cat}</span>
                     <strong>{item.name}</strong>
@@ -66,13 +66,14 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
                 </button>
               ))}
             </div>
-            <Link className={styles.libraryLink} href="/contracts">Explore the agreement <span aria-hidden="true">↗</span></Link>
+            <Link className={styles.libraryLink} href="#agreement">Explore the agreement <span aria-hidden="true">↗</span></Link>
           </aside>
 
           <div className={styles.previewPane}>
+            <WorkspaceField caption="Read the supplied wording, then open the guided intake." />
             <div className={styles.previewHeader}>
               <div>
-                <span className={styles.microLabel}>TEMPLATE PREVIEW</span>
+                <span className={styles.microLabel}>Template preview</span>
                 <strong>{template.name}</strong>
               </div>
               <div className={styles.previewStats} aria-label={`About ${template.mins} minutes to complete`}>
@@ -89,7 +90,7 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
               <article className={styles.document} aria-label={`${template.name} document preview`} aria-live="polite">
                 <div className={styles.documentTop}>
                   <span>{template.cat} · AGREEMENT</span>
-                  <span className={styles.documentSeal} aria-hidden="true">§</span>
+                  <img className={styles.documentSeal} src="/mark.svg" alt="" width={28} height={28} />
                 </div>
                 <h3>{template.name}</h3>
                 <div className={styles.documentRule} />
@@ -123,8 +124,8 @@ export function ProductShowcase({ items, riskReviewAvailable }: { items: readonl
             )}
 
             <div className={styles.previewFooter}>
-              <span><i aria-hidden="true" /> Guest preview · no account needed</span>
-              <Link href={`/?template=${encodeURIComponent(template.id)}`}>Fill in deal details <span aria-hidden="true">↗</span></Link>
+              <span><i aria-hidden="true" /> Reading is open. Intake answers are not saved or sent.</span>
+              <Link href={`/?template=${encodeURIComponent(template.id)}`}>Open guided intake</Link>
             </div>
           </div>
         </div>

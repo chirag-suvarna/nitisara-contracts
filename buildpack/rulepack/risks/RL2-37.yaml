@@ -1,5 +1,5 @@
 id: RL2-37
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Confidentiality ends three years after the agreement
 shown_to: both, in software, SaaS or consulting.
 trigger: category in ['software', 'saas', 'consulting']

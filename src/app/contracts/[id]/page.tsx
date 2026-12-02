@@ -50,16 +50,9 @@ export default async function ContractTemplatePage({ params }: RouteProps) {
           <h1 className={styles.title}>{template.name} template.</h1>
           <p className={styles.lede}>{template.desc}</p>
           <div className={styles.detailActions}>
-            <Link className={styles.action} href={`/?template=${encodeURIComponent(template.id)}`}>{riskReviewAvailable ? "Fill in deal details" : "Intake awaiting sign-off"} <span aria-hidden="true">↗</span></Link>
+            <Link className={styles.action} href={`/?template=${encodeURIComponent(template.id)}`}>{riskReviewAvailable ? "Open guided intake" : "Intake awaiting sign-off"}</Link>
             <Link className={styles.quietAction} href="/contracts">Browse all templates</Link>
           </div>
-          <p className={styles.finePrint}>{riskReviewAvailable
-            ? "The guided intake asks about the deal and returns a preliminary risk review. Draft generation and delivery are not active yet."
-            : "The production risk intake, drafting, and delivery await legal sign-off."}</p>
-          <p className={styles.detailMeta}>
-            <span>Guided intake</span>
-            <span>Preliminary risk review</span>
-          </p>
         </div>
         <div className={`${styles.paperFrame} ${styles.detailArtwork}`} role="img" aria-label={`Sample document layout for ${template.name}`}>
           <div className={styles.paper}>
@@ -73,51 +66,26 @@ export default async function ContractTemplatePage({ params }: RouteProps) {
         </div>
       </section>
 
-      <section className={styles.textColumns} aria-labelledby="template-purpose-title">
-        <div>
-          <p className={styles.eyebrow}>About this draft</p>
-          <h2 id="template-purpose-title">A starting point for {template.name.toLowerCase()} details.</h2>
-        </div>
-        <div>
-          <p>{template.intro}</p>
-          <p>{riskReviewAvailable
-            ? "The paragraph intake asks about the deal and calculates a preliminary, rule-based risk review."
-            : "The paragraph intake remains unavailable in production until the risk pack is signed off."}</p>
-          <div className={styles.notice}>
-            This is a starting draft, not legal advice. Check the final wording for your circumstances and have an advocate review it before signing.
-          </div>
-        </div>
-      </section>
-
       <section className={styles.section} aria-labelledby="included-title">
         <div className={styles.sectionHead}>
           <div>
             <p className={styles.eyebrow}>Document wording</p>
             <h2 id="included-title">Sections in this template.</h2>
           </div>
-          <p>These sample clauses come from the built-in template. Use the guided intake to describe the deal.</p>
+          <p>Sample clauses from the built-in template.</p>
         </div>
         <ol className={styles.clauseList}>
           {template.clauses.map((clause, index) => <li key={`${index}-${clause}`}>{clause}</li>)}
         </ol>
       </section>
 
-      <section className={styles.closing}>
-        <div>
-          <h2>Ready to describe your deal?</h2>
-          <p>{riskReviewAvailable
-            ? "The preliminary risk review is available without an account. SLA draft generation, saving, and delivery are not active yet."
-            : "Risk review, drafting, saving, and delivery await legal sign-off."}</p>
-        </div>
-        <Link className={styles.action} href={`/?template=${encodeURIComponent(template.id)}`}>{riskReviewAvailable ? "Fill in deal details" : "Intake awaiting sign-off"} <span aria-hidden="true">↗</span></Link>
-      </section>
       <JsonLd value={{
         "@context": "https://schema.org",
         "@type": "WebPage",
         name: `${template.name} template`,
         description: template.desc,
         url: absolutePublicUrl(path, process.env.NEXT_PUBLIC_SITE_URL),
-        isPartOf: { "@type": "CollectionPage", name: "Contract templates", url: absolutePublicUrl("/contracts", process.env.NEXT_PUBLIC_SITE_URL) },
+        isPartOf: { "@type": "CollectionPage", name: "Contract templates", url: absolutePublicUrl("/", process.env.NEXT_PUBLIC_SITE_URL) },
       }} />
     </PublicSite>
   );

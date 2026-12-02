@@ -1,5 +1,5 @@
 id: RL2-39
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Misleading ad claims can be acted on against the advertiser and the agency
 shown_to: both, in agency work.
 trigger: category == 'agency'

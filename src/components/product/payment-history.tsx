@@ -13,7 +13,9 @@ import settings from "./settings-dialog.module.css";
 
 type Page = { receipts: PaymentReceipt[]; next: string | null };
 
-export function PaymentHistory() {
+export function PaymentHistory({ emptyText = "There are no receipts to download yet." }: {
+  emptyText?: string;
+}) {
   const [page, setPage] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,8 +47,11 @@ export function PaymentHistory() {
   return (
     <section aria-labelledby="payment-history-heading" className={settings.block}>
       <h3 id="payment-history-heading">Payments &amp; monthly deductions</h3>
-      <p>Every completed sandbox payment for your plan includes a downloadable receipt.</p>
-      {page && !page.receipts.length && <p className="note" role="status">No payments yet.</p>}
+      <p>Every completed payment for your plan includes a downloadable receipt.</p>
+      {page && !page.receipts.length && <div className={styles.emptyPay} role="status">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.8" /><path d="M3 10.5h18" stroke="currentColor" strokeWidth="1.8" /></svg>
+        <span><b>No payments yet.</b> {emptyText}</span>
+      </div>}
       {page?.receipts.map((receipt) => (
         <div key={receipt.id} className={styles.payment}>
           <div>

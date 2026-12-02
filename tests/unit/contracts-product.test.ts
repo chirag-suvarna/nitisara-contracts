@@ -235,6 +235,49 @@ test("only a requested review can be published with the advisor's latest changes
   assert.deepEqual(fallback, [{ h: "Terms", p: "Original wording" }]);
 });
 
+test("publishing a saved advisor draft uses its edited title in the export and after reopen", () => {
+  const source = contract();
+  const context = {
+    isOwner: false,
+    isAdmin: true,
+    paid: false,
+    sections: null,
+    note: "Reviewed",
+    nowIso: "2026-11-16T00:00:00.000Z",
+    fallback: source.sections,
+  };
+  const document = JSON.stringify({
+    type: "doc",
+    content: [
+      { type: "title", content: [{ type: "text", text: "Updated Agreement" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Updated obligations." }] },
+    ],
+  });
+  const saved = applyReview({
+    ...context,
+    action: "save",
+    document,
+    state: { ...source.review, status: "pending", requestedAt: context.nowIso },
+  });
+  assert.ok(saved.ok);
+  const published = applyReview({ ...context, action: "mark", state: saved.state });
+  assert.ok(published.ok);
+  assert.equal(published.state.publishedTitle, "Updated Agreement");
+  assert.deepEqual(published.state.reviewed, [{ h: "", p: "Updated obligations." }]);
+
+  const file = renderSavedFile(
+    { ...source, review: published.state, reviewed: published.state.reviewed },
+    "rtf",
+    "reviewed",
+  );
+  assert.ok(file.ok);
+  assert.match(new TextDecoder().decode(file.bytes), /UPDATED AGREEMENT/);
+
+  const reopened = applyReview({ ...context, action: "reopen", state: published.state });
+  assert.ok(reopened.ok);
+  assert.equal(reopened.state.draftDocument, saved.state.draftDocument);
+});
+
 test("template upload slices past 80 clauses and still rejects an oversized clause", () => {
   const blocks = ["Short introduction."];
   for (let index = 0; index < 81; index += 1) blocks.push(`Clause ${index} stays short.`);

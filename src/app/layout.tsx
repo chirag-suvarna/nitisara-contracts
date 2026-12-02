@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
@@ -7,6 +7,7 @@ import { publicSiteOrigin } from "@/lib/seo/public-pages";
 import { THEME_BOOT } from "@/lib/theme-boot";
 
 import "./globals.css";
+import "../components/seo/nitisara-landing.css";
 
 const jakarta = localFont({
   src: "./fonts/plus-jakarta-sans.woff2",
@@ -24,6 +25,11 @@ const newsreader = localFont({
 });
 
 export const dynamic = "force-dynamic";
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export function generateMetadata(): Metadata {
   const name = projectSlugLabel(process.env.PROJECT_SLUG);
@@ -33,6 +39,8 @@ export function generateMetadata(): Metadata {
     applicationName: name,
     title: { default: `${name} — Contract templates and drafts`, template: `%s | ${name}` },
     description,
+    keywords: ["service level agreement", "SLA draft", "service agreement template", "contract draft", "preliminary risk review", "India"],
+    other: { "geo.region": "IN", "geo.placename": "India" },
     alternates: { canonical: "/" },
     openGraph: { title: `${name} — Contract templates and drafts`, description, siteName: name, type: "website" },
   };

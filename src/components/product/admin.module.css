@@ -37,7 +37,7 @@
 .select { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 11px; font-weight: 700; }
 .select select { max-width: 170px; border: 0; background: transparent; font-size: 12px; }
 .control, .primary, .danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700; }
-.primary { border-color: var(--action-bg); background: var(--action-bg); color: #fff; }
+.primary { border-color: var(--action-bg); background: var(--action-bg); color: var(--action-ink); }
 .danger { color: #c52f43; }
 .control:hover, .danger:hover { border-color: var(--accent); }
 .primary:hover { background: var(--action-hover); }
@@ -46,7 +46,7 @@
 .empty, .zero { padding: 24px; border: 1px dashed var(--line); border-radius: 16px; color: var(--ink-2); text-align: center; }
 .empty strong { color: var(--ink); }
 .empty p { margin: 7px 0 0; }
-.dialog { width: min(680px, calc(100vw - 28px)); max-height: min(840px, calc(100dvh - 28px)); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ambient-mint) 42%, transparent), transparent 55%), var(--bg); color: var(--ink); box-shadow: var(--shadow-dialog); }
+.dialog { width: min(680px, calc(100vw - 28px)); max-height: min(840px, calc(100dvh - 28px)); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); color: var(--ink); box-shadow: var(--shadow-dialog); }
 .dialog::backdrop { background: var(--modal-overlay); backdrop-filter: blur(12px) saturate(1.18); }
 .dialog > :not(.head) { margin: 18px; }
 .dialog > .head { padding: 15px 18px; border-bottom: 1px solid var(--line); }

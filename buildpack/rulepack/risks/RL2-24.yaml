@@ -1,5 +1,5 @@
 id: RL2-24
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Pay without deducting TDS and the tax becomes yours
 shown_to: the user, on their own duties
 trigger: role == 'customer' && user_entity in ['company', 'llp', 'partnership'] && annual_fee_value >= 100000.0

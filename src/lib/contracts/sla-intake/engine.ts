@@ -30,7 +30,7 @@ type Pack = {
   pack_version: string;
   risks: readonly PackRisk[];
   conduct_slots: Readonly<Record<string, ConductSlot>>;
-  constants: { msme_rate_percent: number; gst_rate_percent: number; default_milestones_per_year: number };
+  constants: { rbi_bank_rate_percent: number; msme_rate_percent: number; gst_rate_percent: number };
 };
 const PACK = packData as unknown as Pack;
 export type SlaRulePack = Pack;
@@ -48,13 +48,15 @@ export type SlaEngineAnswers = {
   exclusions?: string;
   effective_date?: string;
   initial_term_months?: number;
+  initial_term_open_ended?: boolean;
   fee_unit?: "month" | "year" | "milestone";
   milestones_per_year?: number;
-  billing_frequency?: "monthly" | "quarterly";
-  billing_timing?: "after_period" | "in_advance";
+  service_location?: "customer_premises" | "provider_premises" | "remote" | "hybrid";
+  billing_frequency?: "monthly" | "quarterly" | "milestone" | "one_time";
+  billing_timing?: "after_period" | "in_advance" | "on_milestone" | "upfront";
   payment_days?: number;
   uptime_target?: "none" | "99" | "99.5" | "99.9";
-  support_channels?: "email_phone" | "email_portal" | "whatsapp_only";
+  support_channels?: "email_phone" | "email_only" | "phone_only" | "email_portal" | "whatsapp_only";
   termination_notice_days?: number;
   onsite?: boolean;
   personal_data?: "no" | "contact_only" | "yes";
@@ -152,10 +154,11 @@ const CATEGORIES: readonly Category[] = ["it_support", "saas", "software", "bpo"
 const ENTITIES: readonly Entity[] = ["proprietorship", "partnership", "company", "llp", "trust_society"];
 const ENUM_FIELDS: Readonly<Record<string, readonly string[]>> = {
   fee_unit: ["month", "year", "milestone"],
-  billing_frequency: ["monthly", "quarterly"],
-  billing_timing: ["after_period", "in_advance"],
+  service_location: ["customer_premises", "provider_premises", "remote", "hybrid"],
+  billing_frequency: ["monthly", "quarterly", "milestone", "one_time"],
+  billing_timing: ["after_period", "in_advance", "on_milestone", "upfront"],
   uptime_target: ["none", "99", "99.5", "99.9"],
-  support_channels: ["email_phone", "email_portal", "whatsapp_only"],
+  support_channels: ["email_phone", "email_only", "phone_only", "email_portal", "whatsapp_only"],
   personal_data: ["no", "contact_only", "yes"],
   user_entity_answer: ENTITIES,
   firm_registered: ["yes", "no", "not_sure"],
@@ -170,7 +173,7 @@ const ENUM_FIELDS: Readonly<Record<string, readonly string[]>> = {
 const INTEGER_FIELDS: Readonly<Record<string, readonly [number, number]>> = {
   initial_term_months: [1, 120], milestones_per_year: [1, 52], payment_days: [0, 180], termination_notice_days: [0, 365],
 };
-const BOOLEAN_FIELDS = ["onsite", "security_asked", "guards", "subcontractors", "core_activity", "provider_gst_registered"] as const;
+const BOOLEAN_FIELDS = ["onsite", "security_asked", "guards", "subcontractors", "core_activity", "provider_gst_registered", "initial_term_open_ended"] as const;
 const ALLOWED_KEYS = new Set<string>([
   "role", "user_name", "other_name", "email", "category", "service_description", "fee_amount", "user_city",
   "exclusions", "effective_date", "court_city", "sensitive_categories", "open_terms", "provenance",
@@ -195,14 +198,16 @@ export function isSlaRulePack(value: unknown): value is SlaRulePack {
     || typeof pack.pack_version !== "string" || !/^\d+\.\d+\.\d+$/.test(pack.pack_version)
     || !Array.isArray(pack.risks) || pack.risks.length < 1 || pack.risks.length > 200) return false;
   const constants = plainRecord(pack.constants);
-  if (!constants || !["rbi_bank_rate_percent", "msme_rate_percent", "gst_rate_percent", "default_milestones_per_year"].every((key) =>
+  if (!constants || !["rbi_bank_rate_percent", "msme_rate_percent", "gst_rate_percent"].every((key) =>
     typeof constants[key] === "number" && Number.isFinite(constants[key]))
-    || Object.keys(constants).length !== 4
+    || Object.keys(constants).some((key) => !["rbi_bank_rate_percent", "msme_rate_percent", "gst_rate_percent", "default_milestones_per_year"].includes(key))
+    || Object.keys(constants).length < 3 || Object.keys(constants).length > 4
     || Number(constants.rbi_bank_rate_percent) < 0 || Number(constants.rbi_bank_rate_percent) > 100
     || Number(constants.msme_rate_percent) < 0 || Number(constants.msme_rate_percent) > 100
     || Number(constants.gst_rate_percent) < 0 || Number(constants.gst_rate_percent) > 100) return false;
-  if (!Number.isInteger(constants.default_milestones_per_year) || Number(constants.default_milestones_per_year) < 1
-    || Number(constants.default_milestones_per_year) > 52) return false;
+  if (Object.hasOwn(constants, "default_milestones_per_year")
+    && (!Number.isInteger(constants.default_milestones_per_year) || Number(constants.default_milestones_per_year) < 1
+      || Number(constants.default_milestones_per_year) > 52)) return false;
   const slots = plainRecord(pack.conduct_slots);
   if (!slots || Object.keys(slots).length > 100) return false;
   for (const [key, raw] of Object.entries(slots)) {
@@ -270,7 +275,7 @@ export function readSlaEngineAnswers(value: unknown): SlaEngineAnswers | null {
     if (typeof data[key] !== "string" || data[key].trim().length < 2 || data[key].length > 160) return null;
   }
   if (data.email !== undefined && (typeof data.email !== "string" || data.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) return null;
-  if (typeof data.service_description !== "string" || data.service_description.length < 10 || data.service_description.length > 4000) return null;
+  if (typeof data.service_description !== "string" || data.service_description.trim().length < 2 || data.service_description.length > 4000) return null;
   if (typeof data.fee_amount !== "number" || !Number.isFinite(data.fee_amount) || data.fee_amount <= 0 || data.fee_amount > 1_000_000_000_000) return null;
   if (data.exclusions !== undefined && (typeof data.exclusions !== "string" || data.exclusions.length > 1000)) return null;
   if (data.court_city !== undefined && (typeof data.court_city !== "string" || data.court_city.trim().length < 2 || data.court_city.length > 160)) return null;
@@ -281,6 +286,7 @@ export function readSlaEngineAnswers(value: unknown): SlaEngineAnswers | null {
   for (const [key, [min, max]] of Object.entries(INTEGER_FIELDS)) {
     if (data[key] !== undefined && (typeof data[key] !== "number" || !Number.isInteger(data[key]) || data[key] < min || data[key] > max)) return null;
   }
+  if ((data.fee_unit === "milestone") !== (data.milestones_per_year !== undefined)) return null;
   for (const key of BOOLEAN_FIELDS) if (data[key] !== undefined && typeof data[key] !== "boolean") return null;
   for (const [key, choices] of [["sensitive_categories", SENSITIVE_CATEGORIES], ["open_terms", OPEN_TERMS]] as const) {
     const values = data[key];
@@ -319,17 +325,27 @@ export function deriveSlaFacts(a: SlaEngineAnswers, enableV3ScopeState = false):
   const provider_entity = a.role === "provider" ? user_entity : other_entity;
   const customer_entity = a.role === "customer" ? user_entity : other_entity;
   const fee_unit = a.fee_unit ?? "month";
-  const per_year = fee_unit === "month" ? 12 : fee_unit === "year" ? 1 : a.milestones_per_year ?? PACK.constants.default_milestones_per_year;
+  const milestonesPerYear = a.milestones_per_year;
+  if (fee_unit === "milestone" && (typeof milestonesPerYear !== "number" || !Number.isInteger(milestonesPerYear)
+    || milestonesPerYear < 1 || milestonesPerYear > 52)) {
+    throw new RangeError("milestones_per_year must be an integer from 1 to 52 for milestone fees");
+  }
+  const per_year = fee_unit === "month" ? 12 : fee_unit === "year" ? 1 : milestonesPerYear as number;
   const annual_fee_value = a.fee_amount * per_year;
   const billing_frequency = a.billing_frequency ?? "monthly";
   const billing_timing = a.billing_timing ?? "after_period";
   const payment_days = a.payment_days ?? 30;
-  const initial_term_months = a.initial_term_months ?? 12;
+  const initial_term_months = a.initial_term_open_ended ? 120 : a.initial_term_months ?? 12;
   const termination_notice_days = a.termination_notice_days ?? 60;
   const sensitive_list = (a.sensitive_categories ?? []).filter((item) => item !== "none" && item !== "abroad");
   const court_city = a.court_city || a.user_city;
+  const userCityName = a.user_city.split(",", 1)[0]?.trim().toLowerCase() ?? "";
   const monthly_fee = annual_fee_value / 12;
-  const arrears = billing_timing === "after_period" ? billing_frequency === "quarterly" ? 3 : 1 : 0;
+  const arrears = billing_timing === "after_period"
+    ? billing_frequency === "quarterly" ? 3 : 1
+    : billing_timing === "on_milestone" && fee_unit === "milestone"
+      ? 12 / (milestonesPerYear as number)
+      : billing_timing === "on_milestone" ? 1 : 0;
   const notice_cost = monthly_fee * termination_notice_days / 30;
   const cap_amount = monthly_fee * 12;
   return {
@@ -353,7 +369,9 @@ export function deriveSlaFacts(a: SlaEngineAnswers, enableV3ScopeState = false):
     sensitive_data: sensitive_list.length > 0,
     sensitive_list,
     data_abroad: (a.sensitive_categories ?? []).includes("abroad"),
-    onsite: a.onsite ?? false,
+    onsite: a.service_location !== undefined
+      ? a.service_location === "customer_premises" || a.service_location === "hybrid"
+      : a.onsite ?? false,
     guards: a.guards ?? false,
     subcontractors: a.subcontractors ?? false,
     core_activity: a.core_activity ?? false,
@@ -369,7 +387,7 @@ export function deriveSlaFacts(a: SlaEngineAnswers, enableV3ScopeState = false):
     user_city: a.user_city,
     court_city,
     court_home: court_city.trim().toLowerCase() === a.user_city.trim().toLowerCase(),
-    user_state: MAHARASHTRA_CITIES.has(a.user_city.trim().toLowerCase()) ? "Maharashtra" : "other",
+    user_state: MAHARASHTRA_CITIES.has(userCityName) ? "Maharashtra" : "other",
     breach_notice_hours: IT_CATEGORIES.has(a.category) ? 4 : 24,
     routes_to_review: (a.customer_type ?? "none") !== "none",
     monthly_fee,

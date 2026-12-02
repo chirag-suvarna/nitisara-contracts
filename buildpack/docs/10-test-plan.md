@@ -8,7 +8,7 @@ python3 tools/check_fixtures.py      # trigger parity and golden screens
 python3 tools/lint_and_validate.py   # schemas, lint, OpenAPI
 ```
 
-Both pass on this pack as delivered (7 Nov 2026).
+Both pass on this pack as delivered.
 
 ## 1. Golden fixtures
 
@@ -34,17 +34,18 @@ The sample deals are the three presets in the prototype (`src/prototype_template
 | Rendering | Unknown placeholder raises; RL2-38 addendum only for software; RL2-07 provider text in own duties |
 | Slots | Each option of each slot maps to the state in conduct_slots.yaml; contradicted risk goes to the bottom of its tier but stays listed |
 | Ranking | Tie on tier, severity and rupees resolved by ID (agency: RL2-15 before RL2-39) |
-| SLA conditionals | `[IF provider_msme]` both branches; `[IF sl_uptime]` row present and absent; Maharashtra stamp note for Navi Mumbai, absent for Bengaluru |
+| SLA conditionals | `[IF provider_msme]` both branches; uptime row always present with a promised percentage and measurement basis or `No commitment`; milestone count required only for milestone fees; after-period exposure follows the longer of invoice cadence and average milestone interval; all four delivery locations render their mapped wording; Maharashtra stamp note for Navi Mumbai, absent for Bengaluru |
 
 ## 3. Chat and extraction
 
-**Evaluation set:** `eval/extraction_cases.jsonl`, 32 cases (EX-01 to EX-32), with typos, Hinglish (EX-03, 11, 17, 23), Marathi-English (EX-32), numbers in words (EX-29), conduct behaviour stated in passing (EX-04, 08, 10, 12, 15, 20, 21, 26, 27, 28, 30), and an injection attempt (EX-31).
+**Evaluation set:** `eval/extraction_cases.jsonl`, 37 cases (EX-01 to EX-37), with typos, Hinglish (EX-03, 11, 17, 23), Marathi-English (EX-32), numbers in words (EX-29), conduct behaviour stated in passing (EX-04, 08, 10, 12, 15, 20, 21, 26, 27, 28, 30), and an injection attempt (EX-31). It includes explicit remote, provider-premises, customer-premises, and hybrid delivery cases, including office visits twice a week with remote work otherwise, plus milestone cases for equal, unequal, and paise-remainder schedules.
 
 Scoring, per case: run the extraction prompt on the messages; compare each expected slot with the extracted value (exact match after normalising numbers and lowercase strings; sets compared as sets). Slots in `must_not_extract` must be absent or below confidence 0.6.
 
 | Metric | Pass threshold (ASSUMPTION, set by Rohan) |
 |---|---|
-| Required slots (category, fee_amount, fee_unit) exact match | 95% or more |
+| Required deal slots exact match when stated; the expected annual milestone count is scored only when the conversation states it. A separate completed-intake check requires a count from 1 to 52 for milestone fees. | 95% or more |
+| Project-total milestone counts stay separate from the expected annual count; equal totals stay unresolved until the exact repeated fee is stated; unequal and non-divisible schedules leave fee_amount unresolved | All deterministic scenarios pass |
 | All expected slots exact match | 90% or more |
 | Hallucinated values (any must_not_extract slot extracted with confidence 0.6 or more) | 0 |
 | Conduct slots: wrong state (confirmed where the case says contradicted, or the reverse) | 0 |
@@ -52,7 +53,7 @@ Scoring, per case: run the extraction prompt on the messages; compare each expec
 
 Run the evaluation on every prompt or model change; store results with the prompt version. Grow the set from real (consented, redacted) chats after launch.
 
-**State machine tests:** every transition in docs/04 §6; changing an earlier answer re-opens the right probes; P5 routing; the no-LLM fallback completes all three sample deals and produces the golden screens.
+**State machine tests:** every transition in docs/04 §6; changing an earlier answer re-opens the right probes; P5 routing; the no-LLM fallback completes representable deals by asking for an explicit per-milestone amount when needed and never generates a draft for an unresolved or unequal schedule.
 
 ## 4. Payments (Cashfree sandbox)
 

@@ -1,5 +1,5 @@
 id: RL2-02
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Paying for the work does not make you its owner
 shown_to: customer.
 trigger: role == 'customer' && category in ['software', 'agency', 'consulting']

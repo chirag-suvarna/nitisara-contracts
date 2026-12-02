@@ -1,5 +1,5 @@
 id: RL2-40
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: A carrier's liability for lost goods is capped by law
 shown_to: customer of logistics or delivery.
 trigger: role == 'customer' && category == 'logistics'

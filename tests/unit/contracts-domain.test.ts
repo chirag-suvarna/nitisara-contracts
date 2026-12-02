@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { generationAccess } from "../../src/lib/contracts/access";
 import { adminEmails, isAdminEmail } from "../../src/lib/contracts/admins";
 import { catalogTemplates, countLine, filterTemplates, formatUses, templateById } from "../../src/lib/contracts/catalog";
 import {
@@ -14,7 +15,7 @@ import { COUNTRIES } from "../../src/lib/contracts/countries";
 import { displayName, initialsOf, overviewReport, subChargeInMonth, subInfo } from "../../src/lib/contracts/overview";
 import { parseTemplateText, templateFromText } from "../../src/lib/contracts/parse-template";
 import { buildPdf, layoutPdf, UnsupportedPdfTextError } from "../../src/lib/contracts/pdf";
-import { BUILTIN_PLANS, canGenerate, mergePlans, planByKey, usageNote } from "../../src/lib/contracts/plans";
+import { BUILTIN_PLANS, canGenerate, contractsLeft, mergePlans, planByKey, usageNote, usageRing } from "../../src/lib/contracts/plans";
 import { BUILTIN_PROMOS, mergePromos, promoByCode, promoDiscountFor, promoEligibility, promoStatus } from "../../src/lib/contracts/promos";
 import { phoneError, searchCountries } from "../../src/lib/contracts/phone";
 import { reviewedModel } from "../../src/lib/contracts/review";
@@ -245,8 +246,49 @@ test("yearly plans charge only in the anniversary month and free generation stop
   assert.equal(cancelled.state, "cancelled");
   assert.equal(subChargeInMonth(cancelled, 2026, 10), 499);
   assert.equal(canGenerate(planByKey(BUILTIN_PLANS, "yearly"), 100), true);
+  assert.equal(canGenerate(planByKey(BUILTIN_PLANS, "free"), 0), true);
   assert.equal(canGenerate(planByKey(BUILTIN_PLANS, "free"), 1), false);
+  assert.equal(canGenerate(planByKey(BUILTIN_PLANS, "pro"), 0), true);
   assert.match(usageNote(planByKey(BUILTIN_PLANS, "pro"), 4), /You’re/);
+  assert.match(usageRing(planByKey(BUILTIN_PLANS, "pro"), 4), /Pro plan · Unlimited contracts/);
+});
+
+test("a usage plan generates only while its stated contract credit remains", () => {
+  const usage = {
+    key: "usage",
+    name: "Usage",
+    price: 199,
+    period: "month",
+    limit: "5 contracts",
+    desc: "Metered drafts",
+    builtin: false,
+    tag: "",
+    tagColor: "blue",
+    features: ["5 contracts"],
+  };
+  const unpaid = { ...usage, price: 0, limit: "10 contracts" };
+  const open = { ...usage, limit: "Unlimited contracts" };
+  assert.equal(canGenerate(usage, 0), true);
+  assert.equal(canGenerate(usage, 4), true);
+  assert.equal(canGenerate(usage, 5), false);
+  assert.equal(contractsLeft(usage, 4), 1);
+  assert.equal(canGenerate(unpaid, 9), true);
+  assert.equal(canGenerate(unpaid, 10), false);
+  assert.equal(canGenerate(open, 1000), true);
+  assert.match(usageNote(usage, 1), /Usage includes 5 contracts\. 4 of 5 still left\./);
+  assert.equal(usageRing(usage, 1), "Usage · 4 of 5 contracts left");
+  assert.match(usageNote(usage, 5), /Usage has no contracts left/);
+  assert.equal(generationAccess({ acct: "active", plan: usage, used: 4 }), "ok");
+  assert.equal(generationAccess({ acct: "active", plan: usage, used: 5 }), "quota");
+  assert.equal(generationAccess({ acct: "active", plan: unpaid, used: 9 }), "ok");
+  assert.equal(generationAccess({ acct: "active", plan: unpaid, used: 10 }), "quota");
+  assert.equal(generationAccess({ acct: "active", plan: planByKey(BUILTIN_PLANS, "free"), used: 0 }), "ok");
+  assert.equal(generationAccess({ acct: "active", plan: planByKey(BUILTIN_PLANS, "free"), used: 1 }), "quota");
+  assert.equal(generationAccess({ acct: "active", plan: planByKey(BUILTIN_PLANS, "pro"), used: 40 }), "ok");
+  assert.equal(generationAccess({ acct: "active", plan: planByKey(BUILTIN_PLANS, "yearly"), used: 40 }), "ok");
+  assert.equal(generationAccess({ acct: "suspended", plan: usage, used: 0 }), "account_inactive");
+  assert.equal(generationAccess({ acct: "active", plan: null, used: 0 }), "ok");
+  assert.equal(generationAccess({ acct: "active", plan: null, used: 1 }), "quota");
 });
 
 test("stored subscription fields win over an isYou flag", () => {

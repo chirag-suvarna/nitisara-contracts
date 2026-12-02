@@ -44,7 +44,7 @@ def gen():
     a['fee_unit']=w([('month',.8),('year',.08),('milestone',.12)])
     m=R.choice([25000,45000,75000,120000,200000,350000,600000,900000])
     a['fee_amount']={'month':m,'year':m*12,'milestone':m*3}[a['fee_unit']]
-    if a['fee_unit']=='milestone': a['milestones_per_year']=4
+    if a['fee_unit']=='milestone': a['milestones_per_year']=R.choice([1,2,3,4,6,12,52])
     a['initial_term_months']=w([(6,.15),(12,.55),(24,.2),(36,.1)])
     a['termination_notice_days']=w([(15,.05),(30,.35),(60,.45),(90,.15)])
     a['payment_days']=w([(15,.15),(30,.5),(45,.2),(60,.15)])
@@ -65,7 +65,14 @@ def gen():
     if a['category'] in('saas','it_support','software'): a['uptime_target']=w([('none',.6),('99.5',.2),('99.9',.2)])
     return a
 co=lambda n:engine.entity_from_name(n) is not None
-ann=lambda a:a['fee_amount']*{'month':12,'year':1,'milestone':a.get('milestones_per_year',4)}[a['fee_unit']]
+def ann(a):
+    unit=a['fee_unit']
+    if unit=='milestone':
+        count=a.get('milestones_per_year')
+        if type(count) is not int or not 1<=count<=52:
+            raise ValueError('milestones_per_year must be an integer from 1 to 52 for milestone fees')
+        return a['fee_amount']*count
+    return a['fee_amount']*{'month':12,'year':1}[unit]
 # question -> (applies(a), field, alternatives, unknown default)
 Q={
  'role':(lambda a:True,'role',['provider','customer'],None),
@@ -84,6 +91,7 @@ Q={
  'category':(lambda a:True,'category',CATS,None),
  'fee_amount':(lambda a:True,'fee_amount','x0.5,x2',None),
  'fee_unit':(lambda a:True,'fee_unit',['month','year','milestone'],'month'),
+ 'milestones_per_year':(lambda a:a['fee_unit']=='milestone','milestones_per_year',[1,2,3,4,6,12,52],None),
  'initial_term_months':(lambda a:True,'initial_term_months',[6,12,24,36],12),
  'termination_notice_days':(lambda a:True,'termination_notice_days',[15,30,60,90],60),
  'payment_days':(lambda a:True,'payment_days',[15,30,45,60],30),
@@ -118,6 +126,8 @@ for q,(app,field,alts,dflt) in Q.items():
         for v in vals:
             if a.get(field)==v: continue
             b=copy.deepcopy(a); b[field]=v
+            if field=='fee_unit' and v=='milestone' and 'milestones_per_year' not in b:
+                b['milestones_per_year']=3
             if field=='personal_data' and v!='yes': b.pop('sensitive_categories',None)
             e=ev(b); c3|=e[0]!=base[0]; cf|=e[1]!=base[1]; ct|=e[2]!=base[2]; which|=(e[1]^base[1])
         f3+=c3; fired+=cf; text+=ct

@@ -5,13 +5,17 @@ import { MongoClient } from "mongodb";
 import { envText, siteOrigin } from "../src/lib/config/env";
 import { productionReadiness } from "../src/lib/config/production-readiness";
 import { isHealthResponse } from "../src/lib/config/health-response";
-import { projectSlug } from "../src/lib/config/slug";
+import { parseProjectStoreName, projectStoreName } from "../src/lib/config/infra-names";
+import { sentryCliProjectStatus, sentryManagementMode } from "../src/lib/config/sentry-check";
+import { runSentryBeforeProviderChecks } from "../src/lib/config/sentry-check";
+import { projectSlug, projectSlugLabel } from "../src/lib/config/slug";
 import { stripeWebhookEndpointReady } from "../src/lib/billing/webhook-events";
 import { emailSenderDomain } from "../src/lib/email/message";
 import { mongoPoolOptions } from "../src/lib/mongo/options";
 import { r2BucketName, r2ClientProps, redisRestProps, resendEmailProps } from "../src/lib/config/server-props";
 import { supabasePublicProps } from "../src/lib/config/public-props";
 import { missingEnvironmentExampleNames } from "./env-contract";
+import { runSentryCli } from "./sentry-cli";
 
 type Check = { service: string; ok: boolean | null; detail: string };
 
@@ -227,13 +231,51 @@ async function checkSentry(): Promise<Check> {
   const token = envText(process.env, "SENTRY_AUTH_TOKEN");
   const organization = envText(process.env, "SENTRY_ORG");
   const project = envText(process.env, "SENTRY_PROJECT");
-  if (!token || !organization || !project) {
-    const configured = Boolean(envText(process.env, "SENTRY_DSN") && envText(process.env, "NEXT_PUBLIC_SENTRY_DSN"));
-    return { service: "Sentry", ok: configured ? null : false, detail: configured ? "DSNs are configured; project API check skipped because management credentials are not configured" : "missing server or browser DSN" };
+  const slug = projectSlug(process.env.PROJECT_SLUG);
+  if (!slug) return { service: "Sentry", ok: false, detail: "PROJECT_SLUG is invalid" };
+  const expectedName = `${projectSlugLabel(slug)} Contracts`;
+  const managementMode = sentryManagementMode(token, organization, project);
+  if (managementMode === "api" && token && organization && project) {
+    const url = `https://sentry.io/api/0/projects/${encodeURIComponent(organization)}/${encodeURIComponent(project)}/`;
+    const response = await fetchOk(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response?.ok) return { service: "Sentry", ok: false, detail: "configured project API token was rejected or the project is unreachable" };
+    try {
+      const ready = record(await response.json())?.name === expectedName;
+      return { service: "Sentry", ok: ready, detail: ready ? "project API accepted credentials and display name matches PROJECT_SLUG" : "project is reachable but its display name does not match PROJECT_SLUG" };
+    } catch {
+      return { service: "Sentry", ok: false, detail: "project response was invalid" };
+    }
   }
-  const url = `https://sentry.io/api/0/projects/${encodeURIComponent(organization)}/${encodeURIComponent(project)}/`;
-  const response = await fetchOk(url, { headers: { Authorization: `Bearer ${token}` } });
-  return { service: "Sentry", ok: Boolean(response?.ok), detail: response?.ok ? "project API accepted the token" : "project API rejected the token or is unreachable" };
+  if (managementMode === "cli" && organization && project) {
+    try {
+      const result = await runSentryCli(["project", "view", `${organization}/${project}`, "--fresh", "--json", "--fields", "slug,name"]);
+      if (result.error || result.status !== 0) throw new Error("Sentry CLI verification failed");
+      const payload: unknown = JSON.parse(result.stdout ?? "");
+      const projects: unknown[] = Array.isArray(payload) ? payload : [payload];
+      const match = projects.map(record).find((item) => item?.slug === project);
+      return { service: "Sentry", ...sentryCliProjectStatus(match?.name, expectedName) };
+    } catch {
+      // CLI verification is indeterminate without a usable local login; the API token path remains available in CI.
+    }
+  }
+  if (token) return { service: "Sentry", ok: false, detail: "SENTRY_ORG and SENTRY_PROJECT are required to verify the configured API token" };
+  const configured = Boolean(envText(process.env, "SENTRY_DSN") && envText(process.env, "NEXT_PUBLIC_SENTRY_DSN"));
+  return { service: "Sentry", ok: configured ? null : false, detail: configured ? "DSNs are configured; no authenticated project identity was available" : "Sentry project identity or management authentication is unavailable" };
+}
+
+function checkStoreNames(): Check {
+  const slug = projectSlug(envText(process.env, "PROJECT_SLUG"));
+  const database = envText(process.env, "MONGODB_DB");
+  const bucket = r2BucketName(process.env);
+  if (!slug || !database || !bucket) return { service: "store naming", ok: null, detail: "skipped until project and store names are configured" };
+  const databaseParts = parseProjectStoreName(database);
+  const bucketParts = parseProjectStoreName(bucket);
+  if (!databaseParts || !bucketParts || databaseParts.environment !== bucketParts.environment
+    || databaseParts.slug !== slug || bucketParts.slug !== slug || database !== projectStoreName(slug, databaseParts.environment)
+    || bucket !== projectStoreName(slug, databaseParts.environment)) {
+    return { service: "store naming", ok: false, detail: "MongoDB and R2 must both use <PROJECT_SLUG>-<environment>; unsupported or legacy names need a reviewed manual migration" };
+  }
+  return { service: "store naming", ok: true, detail: "MongoDB and R2 names match PROJECT_SLUG and environment" };
 }
 
 async function main(): Promise<void> {
@@ -241,6 +283,8 @@ async function main(): Promise<void> {
   const live = process.argv.includes("--live");
   const readiness = productionReadiness(process.env);
   const envExampleMissing = missingEnvironmentExampleNames(process.cwd());
+  const storeNames = checkStoreNames();
+  logCheck(storeNames);
   if (envExampleMissing.length > 0) {
     logCheck({ service: "environment template", ok: false, detail: `.env.example missing ${envExampleMissing.join(", ")}` });
   } else {
@@ -253,13 +297,13 @@ async function main(): Promise<void> {
   if (readiness.ready) console.log("PASS production environment names and formats are complete");
   if (!live) {
     console.log("Static check only. Use npm run infra:check:live for bounded read-only provider checks.");
-    if (!readiness.ready || envExampleMissing.length > 0) process.exitCode = 1;
+    if (!readiness.ready || envExampleMissing.length > 0 || storeNames.ok === false) process.exitCode = 1;
     return;
   }
 
   const origin = siteOrigin(process.env);
-  const configured: Promise<Check>[] = [checkSupabase(), checkRedis(), checkMongo(), checkR2(), checkResend(), checkStripe(), checkRazorpay(), checkPayPal(), checkSentry()];
-  if (origin) configured.push((async () => {
+  const providerChecks: (() => Promise<Check>)[] = [checkSupabase, checkRedis, checkMongo, checkR2, checkResend, checkStripe, checkRazorpay, checkPayPal];
+  if (origin) providerChecks.push(async () => {
     const response = await fetchOk(`${origin}/api/health`, {});
     const contentType = response?.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
     let payload: unknown = null;
@@ -276,10 +320,10 @@ async function main(): Promise<void> {
       ok: healthy,
       detail: healthy ? "configured origin returned project JSON liveness" : "configured origin did not return the expected project JSON liveness response",
     };
-  })());
-  const checks = await Promise.all(configured);
+  });
+  const checks = await runSentryBeforeProviderChecks(checkSentry, providerChecks);
   for (const check of checks) logCheck(check);
-  if (!readiness.ready || envExampleMissing.length > 0 || checks.some((check) => check.ok === false)) process.exitCode = 1;
+  if (!readiness.ready || envExampleMissing.length > 0 || storeNames.ok === false || checks.some((check) => check.ok === false)) process.exitCode = 1;
 }
 
 main().catch(() => {

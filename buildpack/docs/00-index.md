@@ -1,6 +1,6 @@
 # NitiSara Legal AI: SLA app build documentation
 
-Version 1.0 · 7 Nov 2026 · Rule pack 1.0.0 (draft, unsigned)
+Version 2.1 · Rule pack 2.1.0 (draft, unsigned)
 
 ## What the app does
 
@@ -35,7 +35,7 @@ Start with 01 and 02, then 03 (the core). A developer building the engine needs 
 api/openapi.yaml                 OpenAPI 3.1 contract
 schemas/*.schema.json            JSON Schemas (intake answers, derived facts, risk, slots, SLA clauses, manifest, eval case)
 rulepack/                        the rule pack: 38 risks, values, intake, conduct slots, SLA template, manifest
-prompts/                         extraction, next-question and scope rewrite prompts (v1)
+prompts/                         extraction and next-question prompts (v2), scope prompt (v1); prior versions retained
 fixtures/golden/                 30 trigger profiles and 3 golden free screens
 eval/extraction_cases.jsonl      32 extraction evaluation cases
 tools/                           reference engine and the checks

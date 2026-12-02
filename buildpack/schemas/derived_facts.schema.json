@@ -42,6 +42,25 @@
   "gst_on_fee",
   "msme_rate"
  ],
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "fee_model": {
+      "const": "milestones"
+     }
+    },
+    "required": [
+     "fee_model"
+    ]
+   },
+   "then": {
+    "required": [
+     "milestones_per_year"
+    ]
+   }
+  }
+ ],
  "properties": {
   "role": {
    "enum": [
@@ -114,6 +133,11 @@
     "fixed",
     "milestones"
    ]
+  },
+  "milestones_per_year": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 52
   },
   "billing_frequency": {
    "enum": [

@@ -10,26 +10,26 @@ import styles from "./public-site.module.css";
 
 export type PublicSection = "contracts" | "how-it-works" | "pricing" | "faq";
 
-export function PublicSite({ children, active }: { children: ReactNode; active?: PublicSection }) {
+export function PublicSite({ children, active, story = false }: { children: ReactNode; active?: PublicSection; story?: boolean }) {
   const brand = projectSlugLabel(process.env.PROJECT_SLUG);
   const socialLinks = publicSocialLinks();
 
   return (
-    <div className={styles.site}>
+    <div className={styles.site} data-story={story ? "true" : undefined}>
       <a className={styles.skip} href="#public-main">Skip to content</a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link className={styles.brand} href="/" aria-label={`${brand} contract workspace`}>
-            <span className={styles.brandMark} aria-hidden="true">§</span>
+            <img className={styles.brandMark} src="/mark.svg" alt="" width={30} height={30} />
             <span>{brand}</span>
           </Link>
           <nav className={styles.nav} aria-label="Main navigation">
-            <Link href="/contracts" aria-current={active === "contracts" ? "page" : undefined}>Contracts</Link>
-            <Link href="/how-it-works" aria-current={active === "how-it-works" ? "page" : undefined}>How it works</Link>
-            <Link href="/pricing" aria-current={active === "pricing" ? "page" : undefined}>Pricing</Link>
-            <Link href="/faq" aria-current={active === "faq" ? "page" : undefined}>FAQ</Link>
+            <Link href={story ? "#agreement" : "/contracts"} aria-current={active === "contracts" ? "page" : undefined}>Contracts</Link>
+            <Link href={story ? "#method" : "/how-it-works"} aria-current={active === "how-it-works" ? "page" : undefined}>How it works</Link>
+            <Link href={story ? "#plans" : "/pricing"} aria-current={active === "pricing" ? "page" : undefined}>Pricing</Link>
+            <Link href={story ? "#questions" : "/faq"} aria-current={active === "faq" ? "page" : undefined}>FAQ</Link>
           </nav>
-          <Link className={styles.headerAction} href="/">Open the app <span aria-hidden="true">↗</span></Link>
+          <Link className={styles.headerAction} href={story ? "#open" : "/"}>Log in</Link>
         </div>
       </header>
       <main id="public-main" className={styles.main}>{children}</main>
@@ -37,16 +37,16 @@ export function PublicSite({ children, active }: { children: ReactNode; active?:
         <div className={styles.footerInner}>
           <div className={styles.footerIntro}>
             <Link className={styles.brand} href="/">
-              <span className={styles.brandMark} aria-hidden="true">§</span>
+              <img className={styles.brandMark} src="/mark.svg" alt="" width={30} height={30} />
               <span>{brand}</span>
             </Link>
             <p>A clearer service agreement, built from your deal.</p>
           </div>
           <nav className={styles.footerNav} aria-label="Footer navigation">
-            <Link href="/contracts">Service agreement</Link>
-            <Link href="/how-it-works">How it works</Link>
-            <Link href="/pricing">Plans</Link>
-            <Link href="/faq">Questions</Link>
+            <Link href={story ? "#agreement" : "/contracts"}>Service agreement</Link>
+            <Link href={story ? "#method" : "/how-it-works"}>How it works</Link>
+            <Link href={story ? "#plans" : "/pricing"}>Plans</Link>
+            <Link href={story ? "#questions" : "/faq"}>Questions</Link>
           </nav>
           {socialLinks.length > 0 && (
             <nav className={styles.socialNav} aria-label="Social media">

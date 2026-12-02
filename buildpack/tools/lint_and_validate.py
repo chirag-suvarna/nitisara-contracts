@@ -6,7 +6,7 @@ Checks
   S3  every eval case validates against eval_case
   S4  every CEL trigger and addendum compiles
   L1  no em dash (U+2014) anywhere in docs, rule pack, fixtures or eval
-  L2  every {{placeholder}} in risk wording is a defined value; every SLA placeholder is registered
+  L2  every {{placeholder}} in risk wording is a defined value; every SLA placeholder is registered; source, template, and clause records agree
   L3  every risk has wording for each side its trigger can fire for
   L4  conduct slots and risks point at each other consistently
   L5  the IDs in the v3 ranking table, the risk files and the v2 entries are the same set
@@ -16,6 +16,7 @@ Checks
 import json
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import celpy
@@ -51,10 +52,24 @@ for r in risks:
     v(r, "risk", r["id"])
 slots = yaml.safe_load((ROOT / "rulepack" / "chat" / "conduct_slots.yaml").read_text())
 v(slots, "conduct_slots", "conduct_slots.yaml")
-v(yaml.safe_load((ROOT / "rulepack" / "sla" / "clauses.yaml").read_text()), "sla_clauses", "clauses.yaml")
+sla_clauses = yaml.safe_load((ROOT / "rulepack" / "sla" / "clauses.yaml").read_text())
+v(sla_clauses, "sla_clauses", "clauses.yaml")
 man = ROOT / "rulepack" / "manifest.yaml"
 if man.exists():
-    v(yaml.safe_load(man.read_text()), "manifest", "manifest.yaml")
+    manifest = yaml.safe_load(man.read_text())
+    v(manifest, "manifest", "manifest.yaml")
+    manifest_version = manifest.get("pack_version") if isinstance(manifest, dict) else None
+    if isinstance(manifest_version, str):
+        for relative in ("values.yaml", "chat/intake.yaml", "sla/clauses.yaml", "sla/placeholders.yaml"):
+            metadata = yaml.safe_load((ROOT / "rulepack" / relative).read_text())
+            metadata_version = metadata.get("pack_version") if isinstance(metadata, dict) else None
+            check(metadata_version == manifest_version,
+                  f"version: {relative} pack_version {metadata_version} does not match manifest {manifest_version}")
+        for risk in risks:
+            check(risk.get("pack_version") == manifest_version,
+                  f"version: {risk['id']} pack_version {risk.get('pack_version')} does not match manifest {manifest_version}")
+    else:
+        fails.append("version: manifest pack_version missing")
 else:
     fails.append("S: rulepack/manifest.yaml missing")
 
@@ -63,8 +78,49 @@ for row in json.loads((ROOT / "fixtures" / "golden" / "trigger_profiles.json").r
 for name, a in check_fixtures.PRESETS.items():
     v(a, "intake_answers", f"preset {name}")
     v(engine.derive(a), "derived_facts", f"preset {name} facts")
+milestone_facts = engine.derive(dict(check_fixtures.PRESETS["agency"], fee_unit="milestone", fee_amount=12000,
+                                     milestones_per_year=10))
+v(milestone_facts, "derived_facts", "milestone facts")
+integral_float_count = dict(check_fixtures.PRESETS["agency"], fee_unit="milestone", fee_amount=12000,
+                            milestones_per_year=3.0)
+v(integral_float_count, "intake_answers", "milestone count represented as 3.0")
+normalized_float_count = engine.derive(integral_float_count)
+check(normalized_float_count.get("milestones_per_year") == 3,
+      "S2: integral JSON number 3.0 is not normalized to milestone count 3")
+without_milestone_count = dict(milestone_facts)
+without_milestone_count.pop("milestones_per_year")
+check(bool(list(jsonschema.Draft202012Validator(schema("derived_facts")).iter_errors(without_milestone_count))),
+      "S2: derived_facts schema accepts milestone fee without milestones_per_year")
+# JSON Schema's multipleOf is decimal arithmetic. Parse both the schema and
+# sample amounts as Decimal so Python's binary float representation does not
+# incorrectly reject valid paise values such as 0.29.
+fee_schema = json.loads((ROOT / "schemas" / "intake_answers.schema.json").read_text(), parse_float=Decimal)
+fee_validator = jsonschema.Draft202012Validator(fee_schema)
+for amount_text in ("0.29", "1.13"):
+    amount = json.loads('{"fee_amount": ' + amount_text + '}', parse_float=Decimal)["fee_amount"]
+    valid_fee = dict(check_fixtures.PRESETS["agency"], fee_amount=amount)
+    check(not list(fee_validator.iter_errors(valid_fee)), f"S2: fee schema rejects valid paise amount {amount_text}")
+for amount_text in ("0.291", "1.131"):
+    amount = json.loads('{"fee_amount": ' + amount_text + '}', parse_float=Decimal)["fee_amount"]
+    invalid_fee = dict(check_fixtures.PRESETS["agency"], fee_amount=amount)
+    check(bool(list(fee_validator.iter_errors(invalid_fee))), f"S2: fee schema accepts more than two decimal places: {amount_text}")
 cases = [json.loads(line) for line in (ROOT / "eval" / "extraction_cases.jsonl").read_text().splitlines() if line.strip()]
-check(len(cases) >= 30, f"S3: only {len(cases)} eval cases")
+check(len(cases) >= 37, f"S3: only {len(cases)} eval cases")
+locations = {case.get("expected", {}).get("service_location") for case in cases}
+locations.discard(None)
+check(locations == {"customer_premises", "provider_premises", "remote", "hybrid"},
+      "S3: extraction evaluation does not score every explicit service_location")
+cases_by_id = {case["id"]: case for case in cases}
+check(cases_by_id.get("EX-37", {}).get("expected", {}).get("service_location") == "hybrid",
+      "S3: EX-37 does not recognize an office-plus-remote description as hybrid")
+for case_id in ("EX-07", "EX-14", "EX-18", "EX-34", "EX-35", "EX-36"):
+    check("milestones_per_year" in cases_by_id.get(case_id, {}).get("must_not_extract", []),
+          f"S3: {case_id} treats the total project count as an annual milestone count")
+for case_id in ("EX-34", "EX-35", "EX-36"):
+    check("fee_amount" in cases_by_id.get(case_id, {}).get("must_not_extract", []),
+          f"S3: {case_id} infers a single amount for an unresolved milestone schedule")
+check("fee_amount" in cases_by_id.get("EX-14", {}).get("must_not_extract", []),
+      "S3: EX-14 infers a per-milestone amount from a confirmed equal project-total split")
 for c in cases:
     v(c, "eval_case", c["id"])
 
@@ -95,6 +151,11 @@ for s in slots["slots"]:
         check(ph in sample, f"L2: slot {s['id']} uses undefined placeholder {ph}")
 reg = yaml.safe_load((ROOT / "rulepack" / "sla" / "placeholders.yaml").read_text())["placeholders"]
 tmpl = (ROOT / "rulepack" / "sla" / "template.md").read_text()
+raw_template = (ROOT / "src" / "free_sla_draft.md").read_text()
+source_template = raw_template[raw_template.index("> **Free draft prepared"):].replace("\\_", "_").replace("\\*", "*")
+check(source_template == tmpl, "L2: generated SLA template is stale; run tools/build_sla.py")
+for clause in sla_clauses["clauses"]:
+    check(clause["text"] in tmpl, f"L2: generated SLA clause {clause['id']} is stale; run tools/build_sla.py")
 for ph in set(re.findall(r"\{\{(\w+)\}\}", tmpl)):
     check(ph in reg, f"L2: SLA placeholder {ph} not registered in placeholders.yaml")
 

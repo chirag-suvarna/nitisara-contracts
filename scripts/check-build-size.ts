@@ -1,9 +1,12 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
+import { loadEnvConfig } from "@next/env";
+
 import { STATIC_JS_FILE_LIMIT, STATIC_JS_TOTAL_LIMIT, staticJsReport } from "../src/lib/perf/static-assets";
 
-const root = path.join(process.cwd(), ".next", "static");
+loadEnvConfig(process.cwd());
+const root = path.join(process.cwd(), process.env.NEXT_DIST_DIR || ".next", "static");
 
 async function javascriptFiles(directory: string): Promise<{ path: string; bytes: number }[]> {
   const result: { path: string; bytes: number }[] = [];
@@ -28,7 +31,7 @@ async function main(): Promise<void> {
       process.exitCode = 1;
     }
   } catch {
-    console.error("Build asset check failed: .next/static is missing or unreadable.");
+    console.error(`Build asset check failed: ${root} is missing or unreadable.`);
     process.exitCode = 1;
   }
 }

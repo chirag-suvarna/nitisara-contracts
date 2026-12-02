@@ -1,5 +1,5 @@
 id: RL2-19
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your proof lives on WhatsApp
 shown_to: both, where problems and approvals go through WhatsApp.
 trigger: chat_only

@@ -1,5 +1,5 @@
 id: RL2-33
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: At the end, your data can be deleted rather than returned
 shown_to: customer of SaaS, IT support, BPO or software work.
 trigger: role == 'customer' && category in ['saas', 'it_support', 'bpo', 'software']

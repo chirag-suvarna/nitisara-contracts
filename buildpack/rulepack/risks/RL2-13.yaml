@@ -1,5 +1,5 @@
 id: RL2-13
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Extra work, or an unsigned-off milestone, may go unpaid
 shown_to: provider with a short scope or paid by milestones.
 trigger: role == 'provider' && (scope_short || fee_model == 'milestones')

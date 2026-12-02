@@ -326,7 +326,10 @@ export function applyReview(input: {
     if (input.action === "save") return { ok: true, state: saved.state };
     const marked = markReviewed(saved.state, input.nowIso);
     if (!marked) return { ok: false, status: 400, error: "invalid_review", message: EMPTY_DRAFT_ERROR };
-    return { ok: true, state: { ...marked, publishedTitle: document?.title ?? (input.sections ? undefined : input.state.publishedTitle) } };
+    const publishedTitle = input.sections
+      ? undefined
+      : document?.title ?? readReviewDocument(marked.publishedDocument)?.title ?? input.state.publishedTitle;
+    return { ok: true, state: { ...marked, publishedTitle } };
   }
   return { ok: true, state: reopenReview(input.state) };
 }

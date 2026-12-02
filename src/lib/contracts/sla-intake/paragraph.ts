@@ -37,7 +37,7 @@ export type ParsedParagraph = {
     fee_amount: ParsedSlot<number>;
     fee_unit: ParsedSlot<FeeUnit>;
     payment_days: ParsedSlot<number>;
-    initial_term_months: ParsedSlot<number>;
+    initial_term_months: ParsedSlot<number | "until_terminated">;
     termination_notice_days: ParsedSlot<number>;
   };
   feeMultiplier: number | null;
@@ -96,6 +96,11 @@ export function numMonths(value: string): number | null {
   return Number.isSafeInteger(months) ? months : null;
 }
 
+export function termRead(value: string): number | "until_terminated" | null {
+  if (/^until (?:ended|terminated) by notice$/i.test(value.trim())) return "until_terminated";
+  return numMonths(value);
+}
+
 /** The factor converts a quarterly or weekly price into a yearly price. */
 export function unitRead(value: string): { unit: FeeUnit; factor: number } | null {
   const text = value.toLowerCase();
@@ -112,16 +117,23 @@ export function unitRead(value: string): { unit: FeeUnit; factor: number } | nul
 /** Whether work happens at the customer's premises. Unknown wording stays open. */
 export function onsiteRead(value: string, role: SlaRole): boolean | null {
   const text = value.toLowerCase();
-  if (text === "at their premises" && role === "provider") return true;
-  if (text === "at our premises" && role === "customer") return true;
-  if (/own place|^online$/.test(text)) return false;
+  if (/^online$/.test(text)) return false;
   if (role === "provider") {
+    if (/\b(?:both|hybrid)\b/.test(text) || (
+      /\b(?:our|my|provider)\b/.test(text) &&
+      /\b(?:on[\s-]?site|their|client|customer)\b/.test(text) &&
+      /\band\b/.test(text)
+    )) return true;
+    if (/\b(?:their|client|customer)\b/.test(text)) return true;
+    if (/\b(?:our|my|provider)\b/.test(text)) return false;
     // Word boundaries avoid treating "website" as work at the customer's site.
-    if (/\b(?:their|client|customer|site|both|hybrid)\b/.test(text)) return true;
-    if (/\bour\b|\bmy\b/.test(text)) return false;
+    if (/\b(?:site|both|hybrid)\b/.test(text)) return true;
+    if (/own place/.test(text)) return false;
   } else {
-    if (/\b(?:our|my|site|both|hybrid)\b/.test(text)) return true;
+    if (/\b(?:our|my|customer)\b/.test(text)) return true;
     if (/\b(?:their|client|provider)\b/.test(text)) return false;
+    if (/\b(?:site|both|hybrid)\b/.test(text)) return true;
+    if (/own place/.test(text)) return true;
   }
   return null;
 }
@@ -182,12 +194,21 @@ export function readSlaParagraph(input: unknown, role: unknown, acceptStandards 
   const unitValue = unitRead(unit.raw);
   if (!unitValue) unreadable.push("fee_unit");
 
-  const terms = (id: "payment_days" | "initial_term_months" | "termination_notice_days", item: BlankAnswer, proposed: number) => {
+  const dayTerm = (id: "payment_days" | "termination_notice_days", item: BlankAnswer, proposed: number): ParsedSlot<number> => {
     if (item.method === "not_sure") return open(item.raw, item.method, proposed, acceptStandards);
-    const parsed = id === "initial_term_months" ? numMonths(item.raw) : numDays(item.raw);
+    const parsed = numDays(item.raw);
     if (parsed === null) {
       unreadable.push(id);
       return open<number>(item.raw, item.method);
+    }
+    return stated(item.raw, item.method, parsed);
+  };
+  const initialTerm = (item: BlankAnswer): ParsedSlot<number | "until_terminated"> => {
+    if (item.method === "not_sure") return open(item.raw, item.method, 12, acceptStandards);
+    const parsed = termRead(item.raw);
+    if (parsed === null) {
+      unreadable.push("initial_term_months");
+      return open<number | "until_terminated">(item.raw, item.method);
     }
     return stated(item.raw, item.method, parsed);
   };
@@ -198,9 +219,9 @@ export function readSlaParagraph(input: unknown, role: unknown, acceptStandards 
     onsite: placeValue === null ? open<boolean>(place.raw, place.method) : stated(place.raw, place.method, placeValue),
     fee_amount: stated(amount.raw, amount.method, amountValue),
     fee_unit: unitValue ? stated(unit.raw, unit.method, unitValue.unit) : open<FeeUnit>(unit.raw, unit.method),
-    payment_days: terms("payment_days", payment, 30),
-    initial_term_months: terms("initial_term_months", term, 12),
-    termination_notice_days: terms("termination_notice_days", notice, 60),
+    payment_days: dayTerm("payment_days", payment, 30),
+    initial_term_months: initialTerm(term),
+    termination_notice_days: dayTerm("termination_notice_days", notice, 60),
   };
   const openTerms = ALL_OPEN_IDS.filter((id) => slots[id].provenance === "open");
   const normalizedFeeAmount = unitValue ? amountValue * unitValue.factor : null;

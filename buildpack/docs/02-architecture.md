@@ -85,7 +85,7 @@ sequenceDiagram
     API->>O: message
     O->>L: extraction prompt (names redacted)
     L-->>O: JSON slots + confidence
-    O->>O: validate against schema, merge, play back
+    O->>O: validate against schema, replace extracted-slot snapshot, play back
     O-->>C: ChatTurn (next question or confirmation)
   end
   loop probes whose ask_when is true

@@ -4,7 +4,6 @@ import { SLA_TEMPLATE } from "./template";
 export type SlaProvenance = "stated" | "proposed" | "open" | "blank_ok";
 export type SlaTerm<T> = { value: T; provenance: SlaProvenance };
 export type SlaEntity = "company" | "llp" | "partnership" | "proprietorship" | "trust_society" | "unknown";
-export type SlaResponseTimes = { p1Response: string; p1Resolution: string; p2Response: string; p2Resolution: string };
 
 export type SlaDraftInput = {
   role: "provider" | "customer";
@@ -12,6 +11,7 @@ export type SlaDraftInput = {
   otherName: string;
   userEmail: string;
   userCity: string;
+  milestonesPerYear: number | null;
   category: "it_support" | "saas" | "software" | "bpo" | "facility" | "logistics" | "agency" | "consulting" | "staffing";
   providerEntity: SlaEntity;
   customerEntity: SlaEntity;
@@ -24,19 +24,17 @@ export type SlaDraftInput = {
   terms: {
     exclusions: SlaTerm<string>;
     effectiveDate: SlaTerm<string | null>;
-    initialTermMonths: SlaTerm<number>;
-    supportChannels: SlaTerm<"email_phone" | "email_portal" | "whatsapp_only">;
-    supportHours: SlaTerm<string>;
+    initialTermMonths: SlaTerm<number | "until_terminated">;
+    supportChannels: SlaTerm<"email_phone" | "email_only" | "phone_only" | "email_portal" | "whatsapp_only">;
     serviceHours: SlaTerm<string>;
+    serviceLocation: SlaTerm<"customer_premises" | "provider_premises" | "remote" | "hybrid">;
     paymentDays: SlaTerm<number>;
     terminationNoticeDays: SlaTerm<number>;
     courtCity: SlaTerm<string>;
-    uptimeTarget: SlaTerm<"none" | "99" | "99.5" | "99.9">;
-    responseTimes: SlaTerm<SlaResponseTimes>;
     feeAmount: SlaTerm<number>;
     feeUnit: SlaTerm<"month" | "year" | "milestone">;
-    billingFrequency: SlaTerm<"monthly" | "quarterly">;
-    billingTiming: SlaTerm<"after_period" | "in_advance">;
+    billingFrequency: SlaTerm<"monthly" | "quarterly" | "milestone" | "one_time">;
+    billingTiming: SlaTerm<"after_period" | "in_advance" | "on_milestone" | "upfront">;
     providerMsme: SlaTerm<"yes" | "no" | "not_sure">;
   };
 };
@@ -61,16 +59,29 @@ const ENTITY_DESCRIPTION: Readonly<Record<SlaEntity, string>> = {
 };
 const SUPPORT_CHANNELS = {
   email_phone: "email and phone",
-  email_portal: "email and a ticket portal",
+  email_only: "email only",
+  phone_only: "phone only",
+  email_portal: "ticket portal and email",
   whatsapp_only: "WhatsApp",
 } as const;
 const MH_CITIES = new Set(["mumbai", "navi mumbai", "pune", "thane", "nagpur", "nashik", "aurangabad", "kolhapur", "solapur"]);
 const CATEGORY = new Set(["it_support", "saas", "software", "bpo", "facility", "logistics", "agency", "consulting", "staffing"]);
 const ENTITY = new Set(Object.keys(ENTITY_DESCRIPTION));
 const CUSTOMER_TYPE = new Set(["none", "bank_nbfc", "insurer", "sebi", "telecom", "government", "abroad", "consumer"]);
-const TERM_KEYS = ["exclusions", "effectiveDate", "initialTermMonths", "supportChannels", "supportHours", "serviceHours", "paymentDays", "terminationNoticeDays", "courtCity", "uptimeTarget", "responseTimes", "feeAmount", "feeUnit", "billingFrequency", "billingTiming", "providerMsme"] as const;
+const SERVICE_LOCATION = new Set(["customer_premises", "provider_premises", "remote", "hybrid"]);
+const TERM_KEYS = ["exclusions", "effectiveDate", "initialTermMonths", "supportChannels", "serviceHours", "serviceLocation", "paymentDays", "terminationNoticeDays", "courtCity", "feeAmount", "feeUnit", "billingFrequency", "billingTiming", "providerMsme"] as const;
 const SOURCE = new Set<SlaProvenance>(["stated", "proposed", "open", "blank_ok"]);
 const SIGNING_BLANK = "................................";
+
+function billingInstruction(frequency: string, timing: string): string | null {
+  if (frequency === "monthly" && timing === "after_period") return "monthly, after each month";
+  if (frequency === "monthly" && timing === "in_advance") return "monthly in advance";
+  if (frequency === "quarterly" && timing === "after_period") return "quarterly, after each quarter";
+  if (frequency === "quarterly" && timing === "in_advance") return "quarterly in advance";
+  if (frequency === "milestone" && timing === "on_milestone") return "on the agreed milestones";
+  if (frequency === "one_time" && timing === "upfront") return "once, upfront";
+  return null;
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -89,6 +100,8 @@ function validInput(value: unknown): value is SlaDraftInput {
   if (!record(termsInput)) return false;
   const strings = ["userName", "otherName", "userEmail", "userCity"] as const;
   if (!strings.every((key) => typeof value[key] === "string")) return false;
+  const milestonesPerYear = value.milestonesPerYear;
+  if (milestonesPerYear !== null && (typeof milestonesPerYear !== "number" || !Number.isInteger(milestonesPerYear) || milestonesPerYear < 1 || milestonesPerYear > 52)) return false;
   if (value.role !== "provider" && value.role !== "customer") return false;
   if (typeof value.category !== "string" || !CATEGORY.has(value.category)) return false;
   if (typeof value.providerEntity !== "string" || !ENTITY.has(value.providerEntity)) return false;
@@ -101,13 +114,16 @@ function validInput(value: unknown): value is SlaDraftInput {
   if (!TERM_KEYS.every((key) => term(termsInput[key]))) return false;
   if (!Reflect.ownKeys(termsInput).every((key) => typeof key === "string" && TERM_KEYS.some((known) => known === key))) return false;
   const terms = termsInput as Record<string, SlaTerm<unknown>>;
-  const stringTerms = ["exclusions", "supportChannels", "supportHours", "serviceHours", "courtCity", "uptimeTarget", "feeUnit", "billingFrequency", "billingTiming", "providerMsme"];
+  const stringTerms = ["exclusions", "supportChannels", "serviceHours", "serviceLocation", "courtCity", "feeUnit", "billingFrequency", "billingTiming", "providerMsme"];
   if (!stringTerms.every((key) => typeof terms[key].value === "string")) return false;
-  if (!["initialTermMonths", "paymentDays", "terminationNoticeDays", "feeAmount"].every((key) => typeof terms[key].value === "number")) return false;
+  if (!["paymentDays", "terminationNoticeDays", "feeAmount"].every((key) => typeof terms[key].value === "number")) return false;
+  if (terms.initialTermMonths.value !== "until_terminated" && typeof terms.initialTermMonths.value !== "number") return false;
   if (terms.effectiveDate.value !== null && typeof terms.effectiveDate.value !== "string") return false;
-  if (!record(terms.responseTimes.value)) return false;
-  const times = terms.responseTimes.value;
-  return ["p1Response", "p1Resolution", "p2Response", "p2Resolution"].every((key) => typeof times[key] === "string");
+  if (!SERVICE_LOCATION.has(terms.serviceLocation.value as string)) return false;
+  if (!Object.hasOwn(SUPPORT_CHANNELS, terms.supportChannels.value as string)) return false;
+  if ((terms.feeUnit.value === "milestone") !== (milestonesPerYear !== null)) return false;
+  if (!billingInstruction(terms.billingFrequency.value as string, terms.billingTiming.value as string)) return false;
+  return true;
 }
 
 function safeLine(value: string): string | null {
@@ -140,11 +156,11 @@ function toSections(markdown: string): SlaDraftSection[] {
     const title = /^#{2,3}\s+(.+)$/.exec(line);
     if (title) {
       flush();
-      heading = title[1].replace(/\*\*/g, "");
+      heading = title[1];
       continue;
     }
     if (/^\|\s*:?-{2,}/.test(line)) continue;
-    let plain = line.replace(/^>\s?/, "").replace(/\*\*/g, "").replace(/`/g, "");
+    let plain = line.replace(/^>\s?/, "");
     if (plain.startsWith("|") && plain.endsWith("|")) {
       plain = plain.slice(1, -1).split("|").map((cell) => cell.trim()).join("  ·  ");
     }
@@ -159,24 +175,21 @@ export function renderSlaDraft(value: unknown): SlaDraftResult {
   const input = value;
   const issues: string[] = [];
   if (!input.acceptedScope || !input.acceptedStandards) issues.push("card_not_approved");
-  if (input.customerType !== "none") issues.push("paid_review_required");
   if (input.openTerms.length > 0 || TERM_KEYS.some((key) => input.terms[key].provenance === "open")) issues.push("open_terms");
   if (TERM_KEYS.some((key) => key !== "effectiveDate" && input.terms[key].provenance === "blank_ok")) issues.push("invalid_provenance");
   if ((input.terms.effectiveDate.value === null) !== (input.terms.effectiveDate.provenance === "blank_ok")) issues.push("effective_date_unresolved");
-  if (["supportHours", "serviceHours", "responseTimes"].some((key) => input.terms[key as keyof SlaDraftInput["terms"]].provenance !== "stated")) {
+  if (["serviceHours", "serviceLocation"].some((key) => input.terms[key as keyof SlaDraftInput["terms"]].provenance !== "stated")) {
     issues.push("service_level_choices_unresolved");
   }
   if (input.terms.exclusions.value.trim() === "" || input.terms.exclusions.value === "nothing_specific") issues.push("exclusions_rendering_unresolved");
   if (!Number.isSafeInteger(input.terms.feeAmount.value) || input.terms.feeAmount.value <= 0) issues.push("fee_amount_unresolved");
-  if (!Number.isInteger(input.terms.initialTermMonths.value) || input.terms.initialTermMonths.value < 1 || input.terms.initialTermMonths.value > 120) issues.push("initial_term_unresolved");
+  if (input.terms.initialTermMonths.value !== "until_terminated" && (!Number.isInteger(input.terms.initialTermMonths.value) || input.terms.initialTermMonths.value < 1 || input.terms.initialTermMonths.value > 120)) issues.push("initial_term_unresolved");
   if (!Number.isInteger(input.terms.paymentDays.value) || input.terms.paymentDays.value < 0 || input.terms.paymentDays.value > 180
     || (input.terms.providerMsme.value === "yes" && input.terms.paymentDays.value > 45)) issues.push("payment_days_unresolved");
   if (!Number.isInteger(input.terms.terminationNoticeDays.value) || input.terms.terminationNoticeDays.value < 0 || input.terms.terminationNoticeDays.value > 365) issues.push("notice_unresolved");
   if (!Object.hasOwn(SUPPORT_CHANNELS, input.terms.supportChannels.value)) issues.push("support_channels_unresolved");
-  if (!["none", "99", "99.5", "99.9"].includes(input.terms.uptimeTarget.value)) issues.push("uptime_unresolved");
   if (!["month", "year", "milestone"].includes(input.terms.feeUnit.value)) issues.push("fee_unit_unresolved");
-  if (!["monthly", "quarterly"].includes(input.terms.billingFrequency.value)) issues.push("billing_frequency_unresolved");
-  if (!["after_period", "in_advance"].includes(input.terms.billingTiming.value)) issues.push("billing_timing_unresolved");
+  if (!billingInstruction(input.terms.billingFrequency.value, input.terms.billingTiming.value)) issues.push("billing_terms_unresolved");
   if (!["yes", "no", "not_sure"].includes(input.terms.providerMsme.value)) issues.push("provider_msme_unresolved");
   if (input.userEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.userEmail)) issues.push("email_unresolved");
   const verification = verifyRecordCard(input.userMessages, input.recordCard);
@@ -184,19 +197,13 @@ export function renderSlaDraft(value: unknown): SlaDraftResult {
   if (verification.ok && input.recordCard && typeof input.recordCard === "object" && "category" in input.recordCard
     && input.recordCard.category !== input.category) issues.push("category_conflict");
 
-  const response = input.terms.responseTimes.value;
   const safeValues = {
     providerName: safeLine(input.role === "provider" ? input.userName : input.otherName),
     customerName: safeLine(input.role === "customer" ? input.userName : input.otherName),
     userCity: safeLine(input.userCity),
     exclusions: safeLine(input.terms.exclusions.value),
-    supportHours: safeLine(input.terms.supportHours.value),
     serviceHours: safeLine(input.terms.serviceHours.value),
     courtCity: safeLine(input.terms.courtCity.value),
-    p1Response: safeLine(response.p1Response),
-    p1Resolution: safeLine(response.p1Resolution),
-    p2Response: safeLine(response.p2Response),
-    p2Resolution: safeLine(response.p2Resolution),
     services: verification.part_a && verification.part_a.split("\n").every((line) => safeLine(line)) ? verification.part_a : null,
     email: safeLine(input.userEmail.trim() ? input.userEmail : SIGNING_BLANK),
     effectiveDate: dateText(input.terms.effectiveDate.value),
@@ -212,13 +219,23 @@ export function renderSlaDraft(value: unknown): SlaDraftResult {
   const values: Record<string, string> = {
     provider_name: providerName,
     customer_name: customerName,
+    intake_party: input.role === "provider" ? "Service Provider" : "Customer",
+    user_city: safeValues.userCity as string,
     provider_entity_description: ENTITY_DESCRIPTION[providerEntity],
     customer_entity_description: ENTITY_DESCRIPTION[customerEntity],
     effective_date: safeValues.effectiveDate as string,
     initial_term_months: String(input.terms.initialTermMonths.value),
+    term_duration: input.terms.initialTermMonths.value === "until_terminated"
+      ? "continues until either party ends it under clause 6"
+      : `continues for ${input.terms.initialTermMonths.value} months, unless it ends earlier under clause 6. It may be extended only if both parties agree in writing`,
     support_channels: SUPPORT_CHANNELS[input.terms.supportChannels.value],
-    support_hours: safeValues.supportHours as string,
     service_hours: safeValues.serviceHours as string,
+    service_location: {
+      customer_premises: "at the Customer's premises",
+      provider_premises: "at the Service Provider's premises",
+      remote: "remotely",
+      hybrid: "at the relevant premises and remotely",
+    }[input.terms.serviceLocation.value],
     payment_days: String(input.terms.paymentDays.value),
     late_interest_percent: "18",
     breach_notice_hours: ["it_support", "saas", "software"].includes(input.category) ? "4" : "24",
@@ -229,24 +246,15 @@ export function renderSlaDraft(value: unknown): SlaDraftResult {
     stamp_duty_bearer: "the Customer",
     services_description_legal: safeValues.services as string,
     exclusions_list: safeValues.exclusions as string,
-    uptime_target: input.terms.uptimeTarget.value,
-    p1_response: safeValues.p1Response as string,
-    p1_resolution: safeValues.p1Resolution as string,
-    p2_response: safeValues.p2Response as string,
-    p2_resolution: safeValues.p2Resolution as string,
     fee_amount: new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(input.terms.feeAmount.value),
     fee_unit: input.terms.feeUnit.value,
-    billing_frequency: input.terms.billingFrequency.value,
-    billing_timing: input.terms.billingTiming.value === "after_period" ? "after the period" : "in advance",
+    milestones_per_year_suffix: input.milestonesPerYear === null ? "" : ` (${input.milestonesPerYear} milestones per year)`,
+    billing_instruction: billingInstruction(input.terms.billingFrequency.value, input.terms.billingTiming.value) as string,
   };
 
   let markdown = SLA_TEMPLATE;
   if (providerEntity === "unknown") markdown = markdown.replace(", {{provider_entity_description}}", "");
   if (customerEntity === "unknown") markdown = markdown.replace(", {{customer_entity_description}}", "");
-  markdown = markdown.split(/\r?\n/).filter((line) => {
-    if (!/^\|\s*`\[IF sl_uptime\]`/.test(line)) return true;
-    return input.terms.uptimeTarget.value !== "none";
-  }).join("\n").replace(/^\|\s*`\[IF sl_uptime\]`\s*/gm, "| ");
   const conditionalIssues: string[] = [];
   markdown = markdown.replace(/`\[IF ([^\]]+)\]`([\s\S]*?)(?:`\[ELSE\]`([\s\S]*?))?`\[END IF\]`/g, (_whole, expression: string, yes: string, no?: string) => {
     let condition: boolean;
@@ -258,6 +266,7 @@ export function renderSlaDraft(value: unknown): SlaDraftResult {
     }
     return condition ? yes : no ?? "";
   });
+  markdown = markdown.replace(/\*\*/g, "").replace(/`/g, "");
   markdown = markdown.replace(/\{\{([a-z0-9_]+)\}\}/g, (_whole, name: string) => {
     if (!Object.hasOwn(values, name)) {
       conditionalIssues.push(`unknown_placeholder:${name}`);

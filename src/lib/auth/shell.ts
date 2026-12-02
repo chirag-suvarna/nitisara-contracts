@@ -13,6 +13,7 @@ export async function loadShell(authError: boolean): Promise<ShellData> {
   const content = await loadBillingCatalog();
   const plans = content.ok ? content.plans : [];
   const catalog = content.ok ? content.catalog : [];
+  const storeReachable = content.ok && content.reachable !== false;
   const riskReviewAvailable = content.ok && isSlaRiskReviewAvailable(process.env.NODE_ENV, content.release);
   if (process.env.NEXT_PHASE === "phase-production-build") {
     return { name, auth: "off", store: "off", viewer: null, isAdmin: false, isAdvisor: false, authError, plans, catalog, riskReviewAvailable };
@@ -23,7 +24,7 @@ export async function loadShell(authError: boolean): Promise<ShellData> {
   );
   const configured = storeConfigured();
   let auth: ServiceState = props ? "ready" : "unavailable";
-  let store: ServiceState = configured ? (content.ok ? "ready" : "unavailable") : "off";
+  let store: ServiceState = configured ? (content.ok && storeReachable ? "ready" : "unavailable") : "off";
   let viewer = null;
   let isAdmin = false;
   let isAdvisor = false;
@@ -44,7 +45,7 @@ export async function loadShell(authError: boolean): Promise<ShellData> {
         const loaded = await readViewer(session, new Date());
         if (loaded.ok) {
           viewer = loaded.viewer;
-          store = content.ok ? "ready" : "unavailable";
+          store = content.ok && storeReachable ? "ready" : "unavailable";
         } else {
           viewer = sessionViewer(session);
           store = "unavailable";

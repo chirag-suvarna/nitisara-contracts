@@ -1,20 +1,22 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f3ed, #111821);
-  --card: light-dark(#fffefa, #19232d);
-  --card-2: light-dark(#f0ece5, #202d37);
-  --ink: light-dark(#1b2023, #f4f1e9);
-  --ink-2: light-dark(#586267, #bac4c5);
-  --ink-3: light-dark(#7c8789, #8f9da0);
-  --line: light-dark(#ded9d0, #34434d);
-  --accent: light-dark(#d8583b, #ff9a79);
-  --action-bg: light-dark(#a93f2d, #d9684a);
-  --action-hover: light-dark(#8e3427, #e47b5d);
-  --accent-soft: light-dark(#f9e8e1, #3d2826);
-  --accent-ink: light-dark(#963c2c, #ffc0a9);
-  --ambient-blue: light-dark(rgba(133, 137, 213, .18), rgba(105, 115, 197, .2));
-  --ambient-warm: light-dark(rgba(231, 144, 109, .16), rgba(220, 111, 85, .16));
-  --ambient-mint: light-dark(rgba(116, 176, 152, .12), rgba(75, 156, 142, .14));
+  --bg: light-dark(#e7e9ef, #121826);
+  --card: light-dark(#f7f6f3, #1c2740);
+  --card-2: light-dark(#e7e9ef, #243044);
+  --ink: light-dark(#1a2030, #efeae2);
+  --ink-2: light-dark(#5c6578, #b7b1a8);
+  --ink-3: light-dark(#6e675f, #9a938a);
+  --line: light-dark(#d9d6cf, #31405c);
+  --accent: light-dark(#1a2030, #efeae2);
+  --action-bg: light-dark(#1a2030, #efeae2);
+  --action-hover: light-dark(#2a3348, #f6f1e8);
+  --action-ink: light-dark(#f6f1e8, #121826);
+  --accent-soft: light-dark(#e4e1da, #243044);
+  --accent-ink: light-dark(#1a2030, #efeae2);
+  --chamber: light-dark(#e7e9ef, #121826);
+  --ambient-blue: light-dark(rgba(60, 95, 154, .22), rgba(60, 95, 154, .45));
+  --ambient-warm: light-dark(rgba(141, 59, 74, .16), rgba(141, 59, 74, .32));
+  --ambient-mint: light-dark(rgba(198, 163, 106, .22), rgba(198, 163, 106, .16));
   --green: light-dark(#167b63, #6bc8a7);
   --amber: light-dark(#9a650d, #efc06b);
   --blue: light-dark(#405bb4, #9bb5ff);
@@ -34,7 +36,7 @@
   --radius-lg: 22px;
   --radius-pill: 999px;
   --content-max: 1180px;
-  --rail-size: 58px;
+  --rail-size: 74px;
   --layer-navigation: 60;
   --layer-toast: 80;
   --text-xs: .75rem;
@@ -71,21 +73,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111821;
-    --card: #19232d;
-    --card-2: #202d37;
-    --ink: #f4f1e9;
-    --ink-2: #bac4c5;
-    --ink-3: #8f9da0;
-    --line: #34434d;
-    --accent: #ff9a79;
-    --action-bg: #d9684a;
-    --action-hover: #e47b5d;
-    --accent-soft: #3d2826;
-    --accent-ink: #ffc0a9;
-    --ambient-blue: rgba(105, 115, 197, .2);
-    --ambient-warm: rgba(220, 111, 85, .16);
-    --ambient-mint: rgba(75, 156, 142, .14);
+    --bg: #121826;
+    --card: #1c2740;
+    --card-2: #243044;
+    --ink: #efeae2;
+    --ink-2: #b7b1a8;
+    --ink-3: #9a938a;
+    --line: #31405c;
+    --accent: #efeae2;
+    --action-bg: #efeae2;
+    --action-hover: #f6f1e8;
+    --action-ink: #121826;
+    --accent-soft: #243044;
+    --accent-ink: #efeae2;
+    --chamber: #121826;
+    --ambient-blue: rgba(60, 95, 154, .45);
+    --ambient-warm: rgba(141, 59, 74, .32);
+    --ambient-mint: rgba(198, 163, 106, .16);
     --green: #6bc8a7;
     --amber: #efc06b;
     --blue: #9bb5ff;
@@ -107,21 +111,23 @@
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-  --bg: #111821;
-  --card: #19232d;
-  --card-2: #202d37;
-  --ink: #f4f1e9;
-  --ink-2: #bac4c5;
-  --ink-3: #8f9da0;
-  --line: #34434d;
-  --accent: #ff9a79;
-  --action-bg: #d9684a;
-  --action-hover: #e47b5d;
-  --accent-soft: #3d2826;
-  --accent-ink: #ffc0a9;
-  --ambient-blue: rgba(105, 115, 197, .2);
-  --ambient-warm: rgba(220, 111, 85, .16);
-  --ambient-mint: rgba(75, 156, 142, .14);
+  --bg: #121826;
+  --card: #1c2740;
+  --card-2: #243044;
+  --ink: #efeae2;
+  --ink-2: #b7b1a8;
+  --ink-3: #9a938a;
+  --line: #31405c;
+  --accent: #efeae2;
+  --action-bg: #efeae2;
+  --action-hover: #f6f1e8;
+  --action-ink: #121826;
+  --accent-soft: #243044;
+  --accent-ink: #efeae2;
+  --chamber: #121826;
+  --ambient-blue: rgba(60, 95, 154, .45);
+  --ambient-warm: rgba(141, 59, 74, .32);
+  --ambient-mint: rgba(198, 163, 106, .16);
   --green: #6bc8a7;
   --amber: #efc06b;
   --blue: #9bb5ff;
@@ -143,21 +149,23 @@
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
-  --bg: #f6f3ed;
-  --card: #fffefa;
-  --card-2: #f0ece5;
-  --ink: #1b2023;
-  --ink-2: #586267;
-  --ink-3: #7c8789;
-  --line: #ded9d0;
-  --accent: #d8583b;
-  --action-bg: #a93f2d;
-  --action-hover: #8e3427;
-  --accent-soft: #f9e8e1;
-  --accent-ink: #963c2c;
-  --ambient-blue: rgba(133, 137, 213, .18);
-  --ambient-warm: rgba(231, 144, 109, .16);
-  --ambient-mint: rgba(116, 176, 152, .12);
+  --bg: #e7e9ef;
+  --card: #f7f6f3;
+  --card-2: #e7e9ef;
+  --ink: #1a2030;
+  --ink-2: #5c6578;
+  --ink-3: #6e675f;
+  --line: #d9d6cf;
+  --accent: #1a2030;
+  --action-bg: #1a2030;
+  --action-hover: #2a3348;
+  --action-ink: #f6f1e8;
+  --accent-soft: #e4e1da;
+  --accent-ink: #1a2030;
+  --chamber: #e7e9ef;
+  --ambient-blue: rgba(60, 95, 154, .22);
+  --ambient-warm: rgba(141, 59, 74, .16);
+  --ambient-mint: rgba(198, 163, 106, .22);
   --green: #167b63;
   --amber: #9a650d;
   --blue: #405bb4;
@@ -185,9 +193,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 86% -8%, color-mix(in srgb, var(--ambient-blue) 72%, transparent), transparent 36rem),
-    radial-gradient(ellipse at 4% 12%, color-mix(in srgb, var(--ambient-warm) 76%, transparent), transparent 30rem),
-    radial-gradient(ellipse at 55% 100%, color-mix(in srgb, var(--ambient-mint) 68%, transparent), transparent 42rem),
+    radial-gradient(ellipse at 88% -10%, var(--ambient-blue), transparent 36rem),
+    radial-gradient(ellipse at -8% 8%, var(--ambient-warm), transparent 28rem),
+    radial-gradient(ellipse at 50% 120%, var(--ambient-mint), transparent 34rem),
     var(--bg);
   color: var(--ink);
   font-family: var(--font);
@@ -212,7 +220,7 @@ button { cursor: pointer; }
   top: -48px;
   z-index: 80;
   background: var(--action-bg);
-  color: #fff;
+  color: var(--action-ink);
   font-weight: 800;
   padding: 10px 14px;
   border-radius: 12px;
@@ -223,7 +231,7 @@ button { cursor: pointer; }
 .shell {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 34px 28px 110px 118px;
+  padding: 34px 28px 110px 132px;
 }
 
 .kicker {
@@ -297,7 +305,7 @@ textarea { min-height: 8rem; width: 100%; resize: vertical; }
 
 .btn {
   background: var(--action-bg);
-  color: #fff;
+  color: var(--action-ink);
   border-color: transparent;
   font-weight: 800;
 }
@@ -410,7 +418,7 @@ textarea { min-height: 8rem; width: 100%; resize: vertical; }
   transition: background-color .18s ease, color .18s ease;
 }
 
-.rail button span { font-size: 9.5px; font-weight: 800; line-height: 1; letter-spacing: .04em; }
+.rail button span { font-size: 10px; font-weight: 700; line-height: 1.1; letter-spacing: 0; white-space: nowrap; }
 
 .rail button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 
@@ -450,7 +458,7 @@ textarea { min-height: 8rem; width: 100%; resize: vertical; }
   border: 2px solid var(--card);
   border-radius: 99px;
   background: var(--action-bg);
-  color: #fff;
+  color: var(--action-ink);
   font-size: 10px;
   font-weight: 800;
   display: grid;
@@ -487,7 +495,7 @@ textarea { min-height: 8rem; width: 100%; resize: vertical; }
   font-weight: 800;
   font-size: 0.78rem;
 }
-.face.signed-in { background: var(--accent); color: #141416; }
+.face.signed-in { background: var(--accent); color: var(--action-ink); }
 .avatar .face > svg { width: 19px; height: 19px; }
 
 .ring-track { fill: none; stroke: var(--line); stroke-width: 3.5; }
@@ -549,6 +557,7 @@ textarea { min-height: 8rem; width: 100%; resize: vertical; }
 .profile-action { display: flex; align-items: center; gap: 10px; min-height: 44px !important; font-size: .82rem !important; }
 .profile-action svg { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
 .profile-action:hover svg { color: var(--ink); }
+
 
 dialog {
   border: 0;
@@ -692,8 +701,8 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
   }
   .rail::-webkit-scrollbar { display: none; }
   .rail-tag { align-self: center; flex: none; padding: 0 4px; }
-  .rail button { width: 50px; height: 54px; flex: none; border-radius: 16px; }
-  .rail button span { font-size: 8px; letter-spacing: 0.01em; }
+  .rail button { width: 68px; height: 54px; flex: none; border-radius: 16px; }
+  .rail button span { font-size: 9px; letter-spacing: 0; }
   .rail:not(.rail-admin) button + button::before, .rail-admin button:last-child::before {
     top: 50%;
     left: -1px;
@@ -717,7 +726,7 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
   }
 }
 
-.rail-tag { display: flex; align-items: center; gap: 5px; padding: 4px 0 6px; color: #f0b49d; font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; }
+.rail-tag { display: flex; align-items: center; gap: 5px; padding: 4px 0 6px; color: var(--accent); font-size: 8.5px; font-weight: 800; letter-spacing: .04em; }
 .rail-tag::before { content: ""; width: 5px; height: 5px; background: var(--accent); border-radius: 50%; }
 .rail:not(.rail-admin) button + button::before, .rail-admin button:last-child::before { content: ""; position: absolute; width: 30px; height: 1px; top: -4px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--line), transparent); }
 .rail button[data-hint]:is(:hover,:focus-visible)::after { content: attr(data-hint); position: absolute; left: calc(100% + 16px); z-index: 1; border-radius: 10px; padding: 7px 11px; background: var(--ink); color: var(--bg); font-size: 12px; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-sm); }

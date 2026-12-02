@@ -1,4 +1,4 @@
-/* Generated from Contract PDF Generator.html. Do not edit by hand. */
+/* Curated country and service-area data. Do not edit by hand. */
 export const COUNTRIES = [
   {
     "name": "India",

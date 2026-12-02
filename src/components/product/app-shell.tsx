@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import dynamic from "next/dynamic";
 
 import { useRouter } from "next/navigation";
 
 import { supabasePublicProps } from "@/lib/config/public-props";
+import { restoreWorkspaceIntent } from "@/lib/auth/sign-in-intent";
 
 import { uploadedTemplate } from "@/lib/contracts/assemble";
 
@@ -14,7 +17,7 @@ import type { CheckoutCycle } from "@/lib/contracts/checkout";
 
 import { displayName, initialsOf } from "@/lib/contracts/overview";
 
-import { FREE_CONTRACT_LIMIT, isPaidPlan, planByKey, usageRing } from "@/lib/contracts/plans";
+import { canGenerate, isPaidPlan, planAllowance, planByKey, usageRing } from "@/lib/contracts/plans";
 
 
 import type { PublicContract, PublicTemplate, ShellData, Viewer } from "@/lib/contracts/records";
@@ -29,25 +32,74 @@ import { AuthDialog } from "./auth-dialog";
 
 import { BillingReturn } from "./billing-dialog";
 
-import { apiJson, errorText, readSessionJson, writeSessionJson } from "./client-api";
+import { apiJson, errorText, readSessionJson, SIGN_IN_INTENT, writeSessionJson } from "./client-api";
 
 import { GeneratorDialog } from "./generator-dialog";
 
 import { Icon } from "./icons";
 
-import { DoneView, ReviewView } from "./library-views";
-
 import { SettingsDialog } from "./settings-dialog";
+import workspace from "./workspace-pages.module.css";
+import {
+  DoneLoadingSkeleton,
+  ReviewLoadingSkeleton,
+  TemplatesLoadingSkeleton,
+  WorkspaceFooterLoadingSkeleton,
+  WorkspaceHowLoadingSkeleton,
+} from "./workspace-skeletons";
+import { WorkspaceHero } from "./workspace-hero";
 
 import { SlaIntakeDialog, type SlaIntakeResult, type SlaIntakeSubmission } from "./sla-intake-dialog";
 
 import { closeMenu, ShellEffects } from "./shell-effects";
 
-import { TemplatesView } from "./templates-view";
-
 import { TemplateBuilder } from "./template-builder";
 
 import { useTheme } from "./theme-client";
+
+const DoneView = dynamic(() => import("./library-views").then((module) => module.DoneView), {
+  loading: () => <DoneLoadingSkeleton />,
+});
+
+const ReviewView = dynamic(() => import("./library-views").then((module) => module.ReviewView), {
+  loading: () => <ReviewLoadingSkeleton />,
+});
+
+const TemplatesView = dynamic(() => import("./templates-view").then((module) => module.TemplatesView), {
+  loading: () => <TemplatesLoadingSkeleton />,
+});
+
+const WorkspaceHowItWorks = dynamic(() => import("./workspace-how").then((module) => module.WorkspaceHowItWorks), {
+  loading: () => <WorkspaceHowLoadingSkeleton />,
+});
+
+const WorkspaceFooter = dynamic(() => import("./workspace-footer").then((module) => module.WorkspaceFooter), {
+  loading: () => <WorkspaceFooterLoadingSkeleton />,
+});
+
+function DeferredWorkspaceSection({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setReady(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setReady(true);
+      observer.disconnect();
+    }, { rootMargin: "480px 0px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div ref={sectionRef}>{ready ? children : fallback}</div>;
+}
 
 type View =
 
@@ -72,8 +124,6 @@ type View =
 const RING_C = 153.94;
 
 const PLAIN_PREFERENCE = "cg-plain-preview";
-
-const SIGN_IN_INTENT = "cg-sign-in-intent";
 
 function uploadCard(item: PublicTemplate, catalog: readonly ContractTemplate[]): ContractTemplate {
 
@@ -103,14 +153,18 @@ export function AppShell(shell: ShellData & {
 
   const [view, setView] = useState<View>("templates");
 
+  const [doneVisited, setDoneVisited] = useState(false);
+
+  const [reviewVisited, setReviewVisited] = useState(false);
+
   const [adminMode, setAdminMode] = useState(false);
+
 
   const [template, setTemplate] = useState<ContractTemplate | null>(null);
 
   const [generatorOpen, setGeneratorOpen] = useState(false);
 
   const [slaIntakeOpen, setSlaIntakeOpen] = useState(false);
-
   const slaIntakeTrigger = useRef<HTMLElement | null>(null);
 
   const [previewOnly, setPreviewOnly] = useState(false);
@@ -129,6 +183,7 @@ export function AppShell(shell: ShellData & {
   const publicPlansHandled = useRef(false);
 
   const [authOpen, setAuthOpen] = useState(false);
+  const [authPurpose, setAuthPurpose] = useState<"draft" | "account">("account");
 
   const [billing, setBilling] = useState<CheckoutCycle | null>(null);
 
@@ -319,6 +374,9 @@ export function AppShell(shell: ShellData & {
 
   const templatesReadyForViewer = templatesReady && templatesLoadedFor === sessionUserId;
 
+  const templatesLoading = Boolean(sessionUserId) && shell.store === "ready" && !templatesReadyForViewer;
+
+
   const templates = useMemo(
 
     () => [...shell.catalog, ...visibleRemoteTemplates.map((item) => uploadCard(item, shell.catalog))],
@@ -331,6 +389,8 @@ export function AppShell(shell: ShellData & {
     writeSessionJson(SIGN_IN_INTENT, intent);
 
     finishedAuth.current = false;
+
+    setAuthPurpose(intent.startsWith("generator:") ? "draft" : "account");
 
     setAuthOpen(true);
 
@@ -356,14 +416,51 @@ export function AppShell(shell: ShellData & {
 
   const openGenerator = useCallback((item: ContractTemplate, preview = false) => {
 
-    // The SLA's built-in draft is not enabled until the handover's unresolved
-    // legal and delivery decisions are approved. Keep every entry point on the
-    // validated risk intake instead of the older generic clause editor.
+    // Drafting stays closed until the person is signed in. The SLA intake is
+    // generation, so it uses the same login dialog as every other agreement.
+    if (!preview && !viewer) {
+
+      setGeneratorOpen(false);
+
+      signIn(`generator:${item.id}`);
+
+      setSlaIntakeOpen(false);
+
+      return;
+
+    }
+
+    if (!preview && usageKnown && !canGenerate(plan, used)) {
+
+      setGeneratorOpen(false);
+
+      setSlaIntakeOpen(false);
+
+      showToast(plan?.key === "free" ? "The free contract is already used." : `${plan?.name ?? "This plan"} has no contracts left.`);
+
+      openSettings("usage");
+
+      return;
+
+    }
+
     if (!preview && item.id === "service-level-agreement") {
 
       if (!shell.riskReviewAvailable) {
 
         showToast("The SLA risk review is awaiting legal sign-off.");
+
+        return;
+
+      }
+
+      if (!viewer?.profileComplete || viewer.acct !== "active") {
+
+        setGeneratorOpen(false);
+
+        if (!viewer?.profileComplete) openSettings("account");
+
+        else showToast("This account cannot generate contracts.");
 
         return;
 
@@ -376,16 +473,6 @@ export function AppShell(shell: ShellData & {
       setGeneratorOpen(false);
 
       setSlaIntakeOpen(true);
-
-      return;
-
-    }
-
-    if (!preview && !viewer) {
-
-      setGeneratorOpen(false);
-
-      signIn(`generator:${item.id}`);
 
       return;
 
@@ -405,45 +492,22 @@ export function AppShell(shell: ShellData & {
 
     }
 
-    if (!preview && !paid && used >= FREE_CONTRACT_LIMIT) {
-
-      setGeneratorOpen(false);
-
-      openSettings("plans");
-
-      return;
-
-    }
-
     setTemplate(item);
 
     setPreviewOnly(preview);
 
     setGeneratorOpen(true);
 
-  }, [viewer, shell.store, shell.riskReviewAvailable, paid, used, showToast, signIn, openSettings]);
+  }, [viewer, shell.store, shell.riskReviewAvailable, usageKnown, plan, used, showToast, signIn, openSettings]);
 
   const openTemplate = useCallback((item: ContractTemplate, preview = false) => {
     if (item.id === "service-level-agreement") {
-
       slaIntakeTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-      if (!shell.riskReviewAvailable) {
-
-        showToast("The SLA risk review is awaiting legal sign-off.");
-
-        return;
-
-      }
-
-      setTemplate(item);
-      setPreviewOnly(false);
-      setGeneratorOpen(false);
-      setSlaIntakeOpen(true);
+      openGenerator(item, false);
       return;
     }
     openGenerator(item, preview);
-  }, [openGenerator, showToast, shell.riskReviewAvailable]);
+  }, [openGenerator]);
 
   useEffect(() => {
     if (!shell.initialTemplateId || shell.openPlans || publicTemplateHandled.current) return;
@@ -464,7 +528,10 @@ export function AppShell(shell: ShellData & {
     if (typeof intent !== "string") return;
     if (intent === "done" || intent === "review") {
       writeSessionJson(SIGN_IN_INTENT, null);
-      setView(intent);
+      const restored = restoreWorkspaceIntent(intent, { isAdvisor: shell.isAdvisor, isAdmin: shell.isAdmin });
+      if (restored === "done") setDoneVisited(true);
+      if (restored === "review") setReviewVisited(true);
+      if (restored) setView(restored);
       return;
     }
     if (intent === "settings" || intent.startsWith("settings:")) {
@@ -482,17 +549,17 @@ export function AppShell(shell: ShellData & {
       writeSessionJson(SIGN_IN_INTENT, null);
       (isGeneratorIntent ? openGenerator : openTemplate)(selected);
     } else if (templatesReadyForViewer) writeSessionJson(SIGN_IN_INTENT, null);
-  }, [shell.viewer?.id, shell.viewer?.profileComplete, shell.catalog, visibleRemoteTemplates, templatesReadyForViewer, openTemplate, openGenerator]);
+  }, [shell.viewer?.id, shell.viewer?.profileComplete, shell.isAdvisor, shell.isAdmin, shell.catalog, visibleRemoteTemplates, templatesReadyForViewer, openTemplate, openGenerator]);
 
-  const ratio = !usageKnown ? 0 : paid ? 1 : Math.min(1, used / FREE_CONTRACT_LIMIT);
+  const allowance = planAllowance(plan);
+
+  const ratio = !usageKnown ? 0 : !Number.isFinite(allowance) || allowance <= 0 ? 1 : Math.min(1, used / allowance);
 
   const ringLabel = usageKnown ? usageRing(plan, used) : "Usage is unavailable.";
 
   const label = displayName(viewer?.first ?? "", viewer?.last ?? "", Boolean(viewer));
 
   const profileInitials = viewer ? initialsOf(label) : "GU";
-
-  const contractStat = viewer ? (usageKnown ? String(viewer.contracts ?? 0) : "—") : "0";
 
   const accountKnown = shell.store === "ready" && contractsLoadedFor === sessionUserId && !listError;
 
@@ -514,7 +581,14 @@ export function AppShell(shell: ShellData & {
 
     setView(next);
 
-    window.scrollTo(0, 0);
+    if (next === "done") setDoneVisited(true);
+    if (next === "review") setReviewVisited(true);
+
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById("workspace");
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    });
 
   }
 
@@ -666,7 +740,11 @@ export function AppShell(shell: ShellData & {
 
       </a>
 
-      <nav className={adminMode ? "rail rail-admin" : "rail"} aria-label={adminMode ? "Admin" : "Contracts"}>
+      <div className={workspace.page} data-admin={adminMode ? "true" : "false"}>
+      {!adminMode ? <a className={workspace.brand} href="/" aria-label={`${shell.name} home`}>{shell.name}</a> : null}
+      {!adminMode ? <WorkspaceHero templates={templates} loading={templatesLoading} /> : null}
+      <div className={workspace.layout} data-admin={adminMode ? "true" : "false"} id={adminMode ? undefined : "workspace"}>
+      <nav className={adminMode ? "rail rail-admin" : `rail ${workspace.navigation}`} aria-label={adminMode ? "Admin" : "Contracts"}>
 
         {adminMode ? (
 
@@ -700,11 +778,11 @@ export function AppShell(shell: ShellData & {
 
             ) : null}
 
-            <RailButton icon="grid" label="Templates" current={view === "templates"} onClick={() => openUser("templates")} />
+            <RailButton icon="grid" label="Templates" current={view === "templates"} count={templates.length} workspaceCount onClick={() => openUser("templates")} />
 
-            <RailButton icon="done" label="Done" current={view === "done"} count={doneCount} onClick={() => openUser("done")} />
+            <RailButton icon="done" label="Done" current={view === "done"} count={doneCount} workspaceCount onClick={() => openUser("done")} />
 
-            {shell.isAdvisor && !shell.isAdmin && <RailButton icon="review" label="Reviews" current={view === "review"} count={reviewCount} onClick={() => openUser("review")} />}
+            {shell.isAdvisor && !shell.isAdmin && <RailButton icon="review" label="Reviews" current={view === "review"} count={reviewCount} workspaceCount onClick={() => openUser("review")} />}
 
           </>
 
@@ -712,11 +790,11 @@ export function AppShell(shell: ShellData & {
 
       </nav>
 
-      <div className="dock">
+      <div className={`dock ${adminMode ? "" : workspace.dock}`}>
 
         <button
 
-          className="avatar"
+          className={adminMode ? "avatar" : `avatar ${workspace.profile}`}
 
           type="button"
 
@@ -755,6 +833,10 @@ export function AppShell(shell: ShellData & {
           </svg>
 
           <span className={viewer ? "face signed-in" : "face"}>{viewer ? profileInitials : <Icon name="user" />}</span>
+
+          {!adminMode ? <span className={workspace.profileMeta}>{viewer ? <><strong>{label}</strong><small>{viewer.email}</small></> : <strong>Sign in</strong>}</span> : null}
+
+          {!adminMode ? <svg className={workspace.profileChevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg> : null}
 
         </button>
 
@@ -816,7 +898,7 @@ export function AppShell(shell: ShellData & {
 
       </div>
 
-      <main id="main-content" className="shell" tabIndex={-1}>
+      <main id="main-content" className={`shell ${adminMode ? "" : workspace.main}`} tabIndex={-1}>
 
         {shell.checkout && <BillingReturn key={shell.checkout.id} {...shell.checkout} />}
 
@@ -830,9 +912,17 @@ export function AppShell(shell: ShellData & {
 
         ) : null}
 
-        {!shell.catalog.length && shell.store === "unavailable" ? (
+        {shell.store === "unavailable" ? (
 
-          <p className="banner" data-tone="bad">The contract catalogue is unavailable. Try again shortly.</p>
+          <p className="banner" data-tone="bad">
+
+            {shell.catalog.length
+
+              ? "The live database refused this computer, so this is the built-in catalogue. Saving to an account stays off until that database accepts the connection."
+
+              : "The contract catalogue is unavailable. Try again shortly."}
+
+          </p>
 
         ) : null}
 
@@ -872,85 +962,45 @@ export function AppShell(shell: ShellData & {
 
         {view === "admin-contracts" && templatesReadyForViewer && templatesTruncated ? <p className="note">Showing the 200 most recent uploaded templates.</p> : null}
 
-        {view === "templates" ? (
-
+        <div hidden={adminMode || view !== "templates"}>
           <TemplatesView
-
             templates={templates}
-
-            plain={plain}
-
-            onPlain={(value) => {
-
-              setPlain(value);
-
-              writeSessionJson(PLAIN_PREFERENCE, value);
-
-              showToast(value ? "Readable previews and expanded risk notes enabled." : "PDF previews enabled.");
-
-            }}
-
             onOpen={(item) => openTemplate(item)}
-
             onPreview={(item) => openTemplate(item, true)}
-
-            contracts={visibleContracts}
-
-            contractStat={contractStat}
-
             riskReviewAvailable={shell.riskReviewAvailable}
-
+            signedIn={Boolean(viewer)}
+            loading={templatesLoading}
+            active={!adminMode && view === "templates"}
           />
+        </div>
 
-        ) : null}
-
-        {viewer && view === "done" ? (
-
-          storeReady(shell, contractsReadyForViewer) ? (
-
+        {viewer && doneVisited && <div hidden={adminMode || view !== "done"}>
+          {storeReady(shell, contractsReadyForViewer) ? (
             <DoneView contracts={visibleContracts} catalog={shell.catalog} plain={plain} accountKnown={accountKnown}
-
               onBrowse={() => openUser("templates")}
-
               canOpenReview={shell.isAdvisor && !shell.isAdmin}
               onOpenReview={(id) => { setReviewSelection(id); openUser("review"); }}
-
               onRequestReview={(item) => requestReview(item)} />
+          ) : <DoneLoadingSkeleton />}
+        </div>}
 
-          ) : (
-
-            <p role="status">Loading saved contracts.</p>
-
-          )
-
-        ) : null}
-
-        {viewer && shell.isAdvisor && !shell.isAdmin && view === "review" ? (
-
-          contractsReadyForViewer || shell.store !== "ready" ? (
-
+        {viewer && shell.isAdvisor && !shell.isAdmin && reviewVisited && <div hidden={adminMode || view !== "review"}>
+          {contractsReadyForViewer || shell.store !== "ready" ? (
             <ReviewView
-
               key={`${viewer.id}:${shell.isAdvisor}`}
-
-              initialSelection={reviewSelection} onDone={() => openUser("done")} onDirtyChange={trackReviewEdits} onPendingChange={onAdvisorPendingChange}
-
+              initialSelection={reviewSelection}
+              onDone={() => openUser("done")}
+              onDirtyChange={trackReviewEdits}
+              onPendingChange={onAdvisorPendingChange}
+              catalog={shell.catalog}
               onUpdated={(next) => {
                 setContractsRevision((version) => version + 1);
                 setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
               }}
-
               onToast={showToast}
-
             />
-
-          ) : (
-
-            <p role="status">Loading the review queue.</p>
-
-          )
-
-        ) : null}
+          ) : <ReviewLoadingSkeleton />}
+        </div>}
 
         {viewer && shell.isAdmin && adminMode && (
 
@@ -964,6 +1014,7 @@ export function AppShell(shell: ShellData & {
               onDone={() => openUser("done")}
               onDirtyChange={trackReviewEdits}
               onPendingChange={onAdvisorPendingChange}
+              catalog={shell.catalog}
               onUpdated={(next) => {
                 setContractsRevision((version) => version + 1);
                 setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
@@ -987,19 +1038,26 @@ export function AppShell(shell: ShellData & {
 
         )}
 
-        <footer className="footer-note" aria-label={shell.name}>
-          <span>Templates are starting drafts for common agreements — have an advocate review the final document before signing for high-value matters.</span>
-          <nav aria-label="Product information">
-            <a href="/contracts">Contract templates</a>
-            <a href="/how-it-works">How it works</a>
-            <a href="/pricing">Plans</a>
-            <a href="/faq">FAQ</a>
-          </nav>
-        </footer>
-
       </main>
+      </div>
+      {!adminMode ? (
+        <DeferredWorkspaceSection fallback={<WorkspaceHowLoadingSkeleton />}>
+          <WorkspaceHowItWorks />
+        </DeferredWorkspaceSection>
+      ) : null}
+      </div>
+      {!adminMode ? (
+        <DeferredWorkspaceSection fallback={<WorkspaceFooterLoadingSkeleton />}>
+          <WorkspaceFooter
+            brand={shell.name}
+            monthlyPrice={`₹${(planByKey(plans, "pro")?.price ?? 499).toLocaleString("en-IN")}`}
+            annualPrice={`₹${(planByKey(plans, "yearly")?.price ?? 4990).toLocaleString("en-IN")}`}
+            onStartDrafting={() => openUser("templates")}
+          />
+        </DeferredWorkspaceSection>
+      ) : null}
 
-      <SlaIntakeDialog open={slaIntakeOpen} onClose={() => {
+      {viewer ? <SlaIntakeDialog open={slaIntakeOpen} onClose={() => {
         setSlaIntakeOpen(false);
         window.setTimeout(() => {
           if (slaIntakeTrigger.current?.isConnected) slaIntakeTrigger.current.focus();
@@ -1023,7 +1081,7 @@ export function AppShell(shell: ShellData & {
         }) });
         if (!response.ok) throw new Error(response.data.error ?? "sla_intake_unavailable");
         return response.data;
-      }} />
+      }} /> : null}
 
       <GeneratorDialog template={template} open={generatorOpen && (previewOnly || Boolean(viewer))} plain={plain} previewOnly={previewOnly}
 
@@ -1031,7 +1089,7 @@ export function AppShell(shell: ShellData & {
 
         onDone={() => { setGeneratorOpen(false); openUser("done"); }} onSaved={onSaved} onToast={showToast} />
 
-      <AuthDialog open={authOpen} onClose={() => {
+      <AuthDialog open={authOpen} purpose={authPurpose} onClose={() => {
 
         setAuthOpen(false);
 
@@ -1090,6 +1148,8 @@ function RailButton({
 
   count,
 
+  workspaceCount,
+
   onClick,
 
 }: {
@@ -1102,6 +1162,8 @@ function RailButton({
 
   count?: number;
 
+  workspaceCount?: boolean;
+
   onClick: () => void;
 
 }) {
@@ -1112,9 +1174,9 @@ function RailButton({
 
       <Icon name={icon} />
 
-      <span>{label}</span>
+      <span className={workspaceCount ? workspace.railLabel : undefined}>{label}</span>
 
-      {count && count > 0 ? <span className="badge">{count > 99 ? "99+" : count}</span> : null}
+      {count !== undefined ? <span className={workspaceCount ? workspace.railCount : "badge"}>{count > 99 ? "99+" : count}</span> : null}
 
     </button>
 

@@ -1,5 +1,5 @@
 id: RL2-22
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Arbitration terms in the other side's paper
 shown_to: both, where the other side's terms contain an arbitration clause.
 trigger: their_arbitration

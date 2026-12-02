@@ -12,10 +12,12 @@ node_modules/
 /.next-playwright-visual/
 /.next-playwright-e2e-*/
 /.next-playwright-visual-*/
+/.next-review-*/
 out/
 dist/
 build/
 *.tsbuildinfo
+.stryker-tmp/
 
 
 # Vercel

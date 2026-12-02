@@ -87,6 +87,7 @@ export type DocumentModel = {
   savedSections?: readonly Section[];
   reviewedParsed?: readonly Section[];
   opts?: DocOptions;
+  showSignatureLines?: boolean;
 };
 
 export type PlanPeriod = "forever" | "month" | "year" | string;

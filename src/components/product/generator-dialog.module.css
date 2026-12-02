@@ -2,7 +2,7 @@
   width: min(660px, calc(100vw - 28px));
   max-height: min(94dvh, calc(100dvh - 40px));
   grid-template-rows: auto auto minmax(0, 1fr);
-  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--ambient-warm) 58%, transparent), transparent 55%), var(--bg);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-dialog);
@@ -93,7 +93,7 @@
 
 .steps svg { width: 15px; height: 15px; }
 .steps li[aria-current] { color: var(--ink); }
-.steps li[aria-current] span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li[aria-current] span { background: var(--accent); border-color: var(--accent); color: var(--action-ink); }
 .steps li[data-done="true"] span { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 
 .form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
@@ -146,13 +146,13 @@
 .footer { display: flex; flex-wrap: wrap; gap: 10px; padding: 13px 24px 16px; border-top: 1px solid var(--line); }
 .footer button[type="submit"] { display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-height: 50px; }
 .footer button[type="submit"] svg { width: 18px; height: 18px; flex: none; }
-.footer :global(.btn) { border-radius: 999px; flex: 1; min-height: 46px; background: var(--accent); color: #fff; }
+.footer :global(.btn) { border-radius: 999px; flex: 1; min-height: 46px; background: var(--accent); color: var(--action-ink); }
 .resultBar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .resultBar h3 { font: var(--weight-medium) 1.35rem/1.2 var(--serif); letter-spacing: -.02em; margin: 0; }
 .resultBar span { font-size: 12.5px; color: var(--ink-2); }
 .download { flex: none; }
 .download > button { display: flex; align-items: center; gap: 7px; }
-.download > button { background: var(--accent); color: #fff; }
+.download > button { background: var(--accent); color: var(--action-ink); }
 .download > button svg:first-child { width: 18px; height: 18px; }
 .download > button svg:last-child { width: 13px; height: 13px; }
 .resultGrid { display: grid; grid-template-columns: minmax(0,1fr) 308px; gap: 16px; align-items: start; }

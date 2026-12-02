@@ -1,5 +1,5 @@
 id: RL2-27
-pack_version: 1.0.0
+pack_version: 2.1.0
 short_name: Your company must report late payments to this supplier
 shown_to: the user, on their own duties
 trigger: role == 'customer' && user_entity == 'company' && provider_msme == 'yes'

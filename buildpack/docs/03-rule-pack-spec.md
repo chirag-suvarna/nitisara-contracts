@@ -30,7 +30,7 @@ Semantic versioning on the pack as a whole:
 | New risk, changed trigger, changed tier or ranking value, new slot, changed SLA clause | minor | 1.0.0 to 1.1.0 |
 | Schema change that the engine must be updated for | major | 1.0.0 to 2.0.0 |
 
-A pack can go to production only when `signed_off_by` in the manifest names the advocate who approved it. The pack in this delivery is 1.0.0 with `signed_off_by: null`, so it is a build target, not a production release.
+A pack can go to production only when `signed_off_by` in the manifest names the advocate who approved it. The current pack is 2.1.0 with `signed_off_by: null`, so it is a build target, not a production release.
 
 ## 3. Derived facts
 
@@ -43,7 +43,8 @@ Triggers and values read **only** derived facts (`schemas/derived_facts.schema.j
 | provider_entity, customer_entity | The user's or the other side's entity, by role. |
 | customer_is_company | customer_entity is company or llp |
 | firm_registered | P2 answer, or not_asked |
-| annual_fee_value | fee per month × 12; per year × 1; per milestone × milestones_per_year (default 4, ASSUMPTION OI-07) |
+| annual_fee_value | fee per month × 12; per year × 1; per milestone × the required milestones_per_year answer (1–52) |
+| onsite | service_location is customer_premises or hybrid; legacy inputs may use the onsite boolean |
 | fee_model | milestones if fee_unit is milestone, else fixed |
 | scope_short | service_description shorter than 300 characters (prototype heuristic; see OI-08) |
 | sl_uptime | uptime_target is set and not none |
@@ -70,11 +71,11 @@ Defined in `rulepack/values.yaml`; restated here.
 | super_cap_amount | cap_amount × 2 (cl. 7.3) |
 | notice_cost | monthly_fee × termination_notice_days / 30 |
 | walkaway_loss | max(0, monthly_fee × (initial_term_months − 2) − notice_cost) |
-| credit_exposure | monthly_fee × (A + (payment_days + 7) / 30), where A = 1 (monthly) or 3 (quarterly) if billed after the period, else 0 |
+| credit_exposure | monthly_fee × (A + (payment_days + 7) / 30), where A = 0 for advance billing; for after-period billing, A is the larger of the invoice cadence (1 month monthly, 3 months quarterly) and 12 / milestones_per_year for milestone fees; fixed fees use the invoice cadence |
 | gst_on_fee | annual_fee_value × 18% |
 | msme_rate | 17.25 (3 × RBI bank rate of 5.75% from 7 Oct 2026; MSMED Act s. 16). Update when the bank rate changes: that is a patch release. |
 
-**Display:** round half up to the nearest rupee, Indian grouping (12,34,568), no decimals. `engine.inr` is the reference; lint case L6 pins it.
+**Risk-value display:** round half up to the nearest rupee, Indian grouping (12,34,568), no decimals. `engine.inr` is the reference; lint case L6 pins it. The invoice fee in the SLA is a user-entered deal amount and preserves paise with exactly two decimal places when the paise value is nonzero.
 
 ## 5. Risk records
 
@@ -150,6 +151,6 @@ Each slot option maps to a state in `conduct_slots.yaml` (for example, for check
 
 ## 9. SLA template
 
-`rulepack/sla/template.md` is the client copy of the free draft (the team note is stripped). Conditionals use `` `[IF expr]` ... `[ELSE]` ... `[END IF]` ``, where expr is a fact name (`provider_msme` means provider_msme == yes; `sl_uptime`) or `name = Value` (`user_state = Maharashtra`). Dotted lines (32 dots) are signing blanks and stay as they are. Placeholder sources are in `sla/placeholders.yaml`; the renderer refuses to produce a draft with any placeholder unfilled unless it is marked `blank_ok`, which renders as a dotted line.
+`src/free_sla_draft.md` is the source for the generated client copy in `rulepack/sla/template.md` and clause records in `rulepack/sla/clauses.yaml`. `tools/lint_and_validate.py` checks that the source, generated template, and clause text stay in sync. Conditionals use `` `[IF expr]` ... `[ELSE]` ... `[END IF]` ``, where expr is a fact name (`provider_msme` means provider_msme == yes; `sl_uptime`) or `name = Value` (`user_state = Maharashtra`). Dotted lines (32 dots) are signing blanks and stay as they are. Placeholder sources are in `sla/placeholders.yaml`; the renderer refuses to produce a draft with any placeholder unfilled unless it is marked `blank_ok`, which renders as a dotted line.
 
 Not decided in any source: the category defaults for support hours, service hours and response and fix times (OI-03). Until they are, the chat asks for them.

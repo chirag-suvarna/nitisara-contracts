@@ -19,7 +19,8 @@ import {
 test("public SEO routes cover the built-in catalog and every contract category", () => {
   const paths = publicPagePaths();
   assert.equal(new Set(paths).size, paths.length);
-  assert.deepEqual(paths.slice(0, 5), ["/", "/contracts", "/how-it-works", "/pricing", "/faq"]);
+  assert.deepEqual(paths.slice(0, 1), ["/"]);
+  for (const path of ["/contracts", "/how-it-works", "/pricing", "/faq"]) assert.ok(paths.includes(path));
   assert.equal(paths.length, 5 + SEO_CATEGORIES.length + catalogTemplates().length);
   for (const category of SEO_CATEGORIES) assert.ok(paths.includes(categoryPath(category)));
   for (const template of catalogTemplates()) assert.ok(paths.includes(templatePath(template.id)));
@@ -37,7 +38,9 @@ test("category slugs only resolve to published catalogue categories", () => {
 test("public FAQ copy reflects the unsigned risk-review release gate", () => {
   assert.deepEqual(publicFaqForRiskReviewAvailability(true), PUBLIC_FAQ);
   const production = publicFaqForRiskReviewAvailability(false);
-  assert.match(production[0]?.answer ?? "", /not active in production.*legal sign-off/i);
+  assert.match(production[0]?.answer ?? "", /before you sign in/i);
+  assert.match(production[0]?.answer ?? "", /not active in production/i);
+  assert.match(production[0]?.answer ?? "", /legal sign-off/i);
   assert.match(production[1]?.answer ?? "", /will not process party names or deal terms/i);
   assert.match(production[3]?.answer ?? "", /production does not return those explanations/i);
 });

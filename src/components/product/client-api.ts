@@ -1,5 +1,7 @@
 export type ApiFailure = { error?: string; message?: string; errors?: Record<string, string> };
 
+export const SIGN_IN_INTENT = "cg-sign-in-intent";
+
 export async function apiJson<T>(
   path: string,
   init?: RequestInit,
@@ -27,7 +29,7 @@ export function errorText(data: ApiFailure | null, fallback: string): string {
     case "account_inactive":
       return "This account cannot generate contracts.";
     case "quota":
-      return "The free contract is already used.";
+      return "This plan has no contracts left.";
     case "storage_unavailable":
       return "File storage is unavailable right now.";
     case "pdf_unsupported_text":

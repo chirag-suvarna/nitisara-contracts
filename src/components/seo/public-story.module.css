@@ -1,0 +1,160 @@
+:global(html:has([data-story-scroll])) { scroll-snap-type: y proximity; }
+
+.story {
+  position: relative;
+  color: #efeae2;
+}
+
+.wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.scene {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  gap: 28px;
+  min-height: 100dvh;
+  padding: 18vh 7vw 12vh;
+  scroll-snap-align: start;
+  scroll-margin-top: 84px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(280px, 460px) minmax(260px, 400px);
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(28px, 5vw, 72px);
+}
+.signIn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  min-width: 0;
+  text-align: center;
+  transform: translateX(calc(-1 * clamp(40px, 8vw, 120px)));
+}
+.signIn h1 {
+  max-width: 11ch;
+  margin: 0;
+  font: 500 clamp(2.7rem, 4.6vw, 4.35rem)/.92 var(--serif);
+  letter-spacing: -.045em;
+  text-align: center;
+  text-wrap: balance;
+}
+.signIn:has(form:not([data-pane="methods"])) h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.authNote { margin: 0; color: #f0c2cb; font-size: .95rem; }
+#open {
+  align-content: center;
+  padding-top: 88px;
+  padding-bottom: 64px;
+}
+.scene > h2 {
+  margin: 0;
+  max-width: 16ch;
+  font: 500 clamp(2.4rem, 5vw, 4.4rem)/.95 var(--serif);
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.scene > h2 + p { max-width: 36ch; margin: 0; color: #b7b1a8; font-size: 1.05rem; line-height: 1.5; }
+
+.categories, .plans, .faq { display: grid; gap: 10px; }
+.categories { grid-template-columns: repeat(auto-fit, minmax(180px, 240px)); }
+.category {
+  display: grid;
+  gap: 4px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+  color: inherit;
+  text-decoration: none;
+}
+.category span { color: #6e675f; }
+
+.method {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(240px, .8fr);
+  gap: 36px;
+  align-items: center;
+}
+.method ol { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
+.method h2 { margin: 0 0 6px; font: 500 clamp(1.6rem, 3vw, 2.4rem)/1.05 var(--serif); letter-spacing: -.03em; }
+.method p { margin: 0; max-width: 46ch; color: #b7b1a8; }
+.method figure {
+  position: relative;
+  min-height: 320px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.method img { object-fit: cover; }
+
+.plans { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.plans article {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.plans h3 { margin: 0; font: 500 1.6rem/1 var(--serif); }
+.plans p, .plans li { color: #6e675f; }
+.plans ul { margin: 0; padding-left: 1.1rem; }
+.price strong { color: #1a2030; font: 550 1.8rem/1 var(--serif); }
+.plans a { color: #1a2030; font-weight: 700; }
+
+.faq { max-width: 68ch; }
+.faq details { border-top: 1px solid rgba(255, 255, 255, .16); }
+.faq summary { padding: 16px 0; cursor: pointer; font: 500 1.2rem/1.3 var(--serif); }
+.faq p { margin: 0 0 16px; max-width: 62ch; color: #b7b1a8; }
+
+.scene[data-surface="paper"] {
+  background: #f6f1e8;
+  color: #1a2030;
+  --ink: #1a2030;
+  --ink-2: #5c6578;
+  --ink-3: #6e675f;
+  --card: transparent;
+  --card-2: transparent;
+  --line: rgba(26, 32, 48, .14);
+  --accent: #1a2030;
+  --accent-ink: #1a2030;
+  --accent-soft: rgba(26, 32, 48, .06);
+}
+.scene[data-surface="paper"] h2,
+.scene[data-surface="paper"] h3,
+.scene[data-surface="paper"] .price strong,
+.scene[data-surface="paper"] .plans a,
+.scene[data-surface="paper"] .category { color: #1a2030; border-top-color: rgba(26, 32, 48, .14); }
+.scene[data-surface="paper"] .plans p,
+.scene[data-surface="paper"] .plans li,
+.scene[data-surface="paper"] .category span,
+.scene[data-surface="paper"] :global([data-testid="product-showcase"]) > :first-child p { color: #5c6578; }
+
+@media (max-width: 800px) {
+  .scene { padding-inline: 22px; }
+  .hero, .method, .plans { grid-template-columns: 1fr; }
+  .signIn { transform: none; }
+  .signIn h1 { font-size: clamp(2.7rem, 12vw, 4rem); }
+  .method figure { min-height: 220px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene { scroll-snap-align: none; }
+}

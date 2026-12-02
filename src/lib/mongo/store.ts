@@ -560,16 +560,27 @@ async function ensureSchema(db: Db): Promise<void> {
   await ready;
 }
 
+let storeRefusedUntil = 0;
+
 export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T | StoreDown> {
   if (building()) return { ok: false, error: "store_unavailable" };
   const target = mongoTarget(process.env);
   if (!target.uri || !target.database) return { ok: false, error: "store_unavailable" };
+  if (process.env.NODE_ENV !== "production" && Date.now() < storeRefusedUntil) {
+    return { ok: false, error: "store_unavailable" };
+  }
   try {
     const db = await getMongoDb();
     if (!db) return { ok: false, error: "store_unavailable" };
     await ensureSchema(db);
+    storeRefusedUntil = 0;
     return await work(db);
-  } catch {
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "Error";
+    if (process.env.NODE_ENV !== "production") {
+      storeRefusedUntil = Date.now() + 15_000;
+      console.error(`store_unavailable ${name}`);
+    }
     Sentry.captureException(new Error("store_unavailable"));
     return { ok: false, error: "store_unavailable" };
   }
@@ -1190,7 +1201,7 @@ async function storedPromos(db: Db): Promise<Promo[]> {
 }
 
 export async function loadBillingCatalog(): Promise<
-  | { ok: true; stored: boolean; release: ProductRelease; catalog: ProductRelease["catalog"][number][]; plans: Plan[]; promos: Promo[] }
+  | { ok: true; stored: boolean; reachable?: boolean; release: ProductRelease; catalog: ProductRelease["catalog"][number][]; plans: Plan[]; promos: Promo[] }
   | StoreDown
 > {
   if (building()) return developmentBillingCatalog();
@@ -1209,6 +1220,12 @@ export async function loadBillingCatalog(): Promise<
   });
   if (result.ok) return result;
   if (!storeConfigured() && process.env.NODE_ENV !== "production") return developmentBillingCatalog();
+  // A configured database that refuses the connection must not blank the local catalogue.
+  // Saves stay unavailable; production never uses this seed.
+  if (storeConfigured() && process.env.NODE_ENV !== "production") {
+    const seed = await developmentBillingCatalog();
+    return { ...seed, reachable: false };
+  }
   return result;
 }
 

@@ -9,10 +9,18 @@ src=(PACK/'tools'/'check_fixtures.py').read_text(); ns={}; exec(re.search(r'PRES
 class A(dict):
     __getattr__=lambda s,k:s.get(k)
 REG=re.compile(r'\b(bank|nbfc|finance|insurance|assurance|government|govt|municipal|corporation of|telecom|securities|broking|inc|gmbh|pte)\b',re.I)
+def annual_fee_value(x):
+    unit=x.get('fee_unit') or 'month'
+    if unit=='milestone':
+        count=x.get('milestones_per_year')
+        if type(count) is not int or not 1<=count<=52:
+            raise ValueError('milestones_per_year must be an integer from 1 to 52 for milestone fees')
+        return x['fee_amount']*count
+    return x['fee_amount']*{'month':12,'year':1}[unit]
 def cond(expr,a,known=()):
     e=expr.replace('&&',' and ').replace('||',' or '); e=re.sub(r'!(?!=)',' not ',e).strip().replace('true','True')
     env={'a':A(a),'has_company_word':lambda n:engine.entity_from_name(n or '') is not None,
-         'annual_fee_value':lambda x:x['fee_amount']*{'month':12,'year':1,'milestone':x.get('milestones_per_year') or 4}[x.get('fee_unit') or 'month'],
+         'annual_fee_value':annual_fee_value,
          'known':lambda k:k in known,'name_suggests_regulated':lambda x:bool(REG.search(x['other_name']+' '+x['user_name']))}
     return bool(eval(e,{'__builtins__':{}},env))
 def conduct_candidates(a,slots_file):

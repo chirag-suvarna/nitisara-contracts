@@ -27,7 +27,7 @@ The rule that shapes everything: **code decides, the model only reads.** The mod
 | `tools/scope_check.py` | Marks the scope specific or vague |
 | `tools/guards_detect.py` | Detects security guards in the work description |
 | `tools/scenario_v3.py`, `ledger_run.py`, `replay_intake.py` | The test-deal run that measures how often the free three change |
-| `tools/js/` | A JavaScript port of the engine, its exporter and a parity test |
+| `tools/js/` | A JavaScript port of the engine, including invoice-cadence exposure and annual-count-based per-milestone billing, its exporter and a parity test |
 | `tools/extract.py` | Unpacks the single-file build pack into a folder |
 | `eval/` | Test cases for the three tools, and the model eval cases |
 | `reports/` | Background: the v2 report, the paragraph report, the fact matrix workbook, the sign-off packet |
@@ -69,12 +69,14 @@ Every blank has an edit box first and its options as chips beside it. A typed an
 
 **Reading typed answers.** These rules are implemented in the prototype (`numDays`, `numMonths`, `unitRead`, `onsiteRead`, `parseINR`). Port them exactly.
 
+If `fee_unit` is milestone, ask a follow-up for the expected number of milestones per year (integer 1–52) before showing risk values. There is no fallback count; the annual value is the per-milestone fee multiplied by the user's answer.
+
 | Blank | Rule |
 |---|---|
 | Amount | Strip the rupee sign, "Rs", "INR", commas and spaces. Accept a number with an optional suffix: k or thousand, l or lac or lakh, cr or crore. Reject anything else and ask again |
 | Payment, notice | First number in the text. "month" multiplies by 30, "week" by 7. Otherwise days |
 | Term | First number in the text. "year" or "yr" multiplies by 12. Otherwise months |
-| Per | month, year or annual, quarter (yearly amount is four times), week (52 times), and milestone, project, phase, stage, deliverable, piece, video, post or item (all milestone) |
+| Per | month, year or annual, quarter (yearly amount is four times), week (52 times), and milestone, project, phase, stage, deliverable, piece, video, post or item (all milestone; ask the separate annual count from 1 to 52) |
 | Place | A chip sets `onsite` directly. Typed text sets it true when it names the customer's premises: for a provider the words their, client, customer, site, both or hybrid; for a recipient our, my, site, both or hybrid |
 
 If code cannot read a typed answer, keep the user's words, mark the slot **open**, show the flag on the card, and do not use a guessed value. Never guess.
@@ -213,7 +215,7 @@ Run from the zip's root. `<pack>` is the unpacked build pack with the engine pat
 python3 tools/guards_detect.py eval/guards_cases.jsonl          # 24 of 24 pass
 python3 tools/scope_check.py eval/scope_state_cases.jsonl       # 40 of 40 agree with the draft labels
 python3 tools/scope_verify.py eval/verifier_cases.jsonl         # ALL PASS (16 cases)
-python3 tools/scenario_v3.py <pack> tools spec/intake.yaml      # free three differ on 82 of 2,003 (4.1%)
+python3 tools/scenario_v3.py <pack> tools spec/intake.yaml      # free three differ on 87 of 2,003 (4.3%)
 python3 tools/js/export_engine.py <pack> tools <out_dir>        # writes engine.js and parity.json
 node tools/js/parity.js <out_dir>                               # 2003 of 2003 identical
 ```

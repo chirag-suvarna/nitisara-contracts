@@ -26,3 +26,25 @@
   color: inherit;
   text-underline-offset: 3px;
 }
+
+.emptyPay {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px dashed #c6d2bf;
+  border-radius: 14px;
+  background: #e9efe7;
+  color: #3c5546;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.emptyPay svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 1px;
+  color: #68796d;
+}
