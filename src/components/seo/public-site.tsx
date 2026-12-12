@@ -67,6 +67,23 @@ export function PublicSite({ children, active, story = false }: { children: Reac
   );
 }
 
+export function PublicContentUnavailable({ active = "contracts" }: { active?: PublicSection }) {
+  return (
+    <PublicSite active={active}>
+      <section className={`${styles.hero} ${styles.heroSingle}`}>
+        <div className={styles.heroCopy}>
+          <p className={styles.eyebrow}>Product catalogue</p>
+          <h1 className={styles.title}>Contract information is temporarily unavailable.</h1>
+          <p className={styles.lede} role="status">
+            The active product release could not be loaded. Please try again shortly.
+          </p>
+          <Link className={styles.quietAction} href="/contracts">Return to contracts</Link>
+        </div>
+      </section>
+    </PublicSite>
+  );
+}
+
 export function Breadcrumbs({ items }: { items: readonly { label: string; href?: string }[] }) {
   return (
     <nav className={styles.breadcrumbs} aria-label="Breadcrumb">

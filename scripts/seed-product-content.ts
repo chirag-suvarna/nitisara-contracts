@@ -2,15 +2,30 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { loadEnvConfig } from "@next/env";
 import { MongoClient } from "mongodb";
+import { Redis } from "@upstash/redis";
 
+import { redisRestProps } from "../src/lib/config/server-props";
+import { projectSlug } from "../src/lib/config/slug";
 import { mongoPoolOptions } from "../src/lib/mongo/options";
 import { productReleaseFromManifest } from "../src/lib/contracts/product-release-source";
 import { parseProductRelease, readActiveProductReleasePointer } from "../src/lib/contracts/product-release";
+import { cacheEnvironment, publicProductContentCacheKey } from "../src/lib/upstash/cache-keys";
 
 const ROOT = process.cwd();
 const PACK_ROOT = path.resolve(ROOT, "buildpack/rulepack");
+
+async function invalidatePublicProductContent(): Promise<void> {
+  const redisProps = redisRestProps(process.env);
+  const slug = projectSlug(process.env.PROJECT_SLUG);
+  if (!redisProps || !slug) return;
+  const key = publicProductContentCacheKey(slug, cacheEnvironment(process.env.VERCEL_ENV, process.env.NODE_ENV));
+  try {
+    await new Redis(redisProps).del(key);
+  } catch {
+    console.error("Product release changed, but public cache invalidation failed; its TTL will clear the entry.");
+  }
+}
 
 function manifestChecksums(manifest: string): Map<string, string> | null {
   const section = /^sha256:\s*\r?\n((?:[ \t]+[^\r\n]+\r?\n?)+)/m.exec(manifest)?.[1];
@@ -42,7 +57,6 @@ async function readVerifiedSourceFiles(manifest: string): Promise<Record<string,
 }
 
 async function main() {
-  loadEnvConfig(ROOT);
   const manifestPath = path.join(PACK_ROOT, "manifest.yaml");
   let manifest: string;
   try { manifest = await readFile(manifestPath, "utf8"); } catch {
@@ -62,6 +76,11 @@ async function main() {
   const activate = process.argv.includes("--activate");
   const inspect = process.argv.includes("--inspect");
   console.log(`Validated product release ${release._id} (${release.status}); ${release.catalog.length} catalogue template; ${release.plans.length} plans; ${release.promos.length} promos.`);
+  if (write && release.status !== "signed_off") {
+    console.error("Product content seed refused: this draft has no verified cryptographic approval; no database connection or write was attempted.");
+    process.exitCode = 1;
+    return;
+  }
   if (!write && !inspect) {
     console.log("Dry run only. Pass --write to insert this immutable release and create the active pointer if it is absent.");
     return;
@@ -118,6 +137,7 @@ async function main() {
       } }, { upsert: true });
       const inserted = await settings.findOne({ _id: "active-product-release" });
       if (inserted?.releaseId === release._id && inserted.sourceDigest === release.sourceDigest) {
+        await invalidatePublicProductContent();
         console.log("Inserted the active product release pointer.");
         return;
       }
@@ -143,6 +163,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
+    await invalidatePublicProductContent();
     console.log("Activated the validated product release.");
   } catch {
     console.error("Product content seed failed; MongoDB details were not printed.");

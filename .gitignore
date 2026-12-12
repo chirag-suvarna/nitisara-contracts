@@ -1,4 +1,4 @@
-# Secrets. .env.example is the only env file that belongs in git.
+# Secrets. Only blank environment templates belong in git.
 .env
 .env.*
 !.env.example
@@ -8,6 +8,7 @@
 # Next.js
 node_modules/
 .next/
+/.next-verification/
 /.next-playwright-e2e/
 /.next-playwright-visual/
 /.next-playwright-e2e-*/
@@ -22,6 +23,7 @@ build/
 
 # Vercel
 .vercel/
+.staging/
 
 # Supabase CLI local state
 supabase/.temp/
@@ -61,6 +63,8 @@ services/go/bin/
 .agents/skills/*
 !.agents/skills/code-review/
 !.agents/skills/code-review/**
+!.agents/skills/code-review-security/
+!.agents/skills/code-review-security/**
 !.agents/skills/deploy-to-vercel/
 !.agents/skills/deploy-to-vercel/**
 !.agents/skills/redis-best-practices/
@@ -97,3 +101,7 @@ services/go/bin/
 !.agents/skills/vercel-react-best-practices/**
 !.agents/skills/vercel-react-view-transitions/
 !.agents/skills/vercel-react-view-transitions/**
+.vercel
+.env*
+!.env.example
+!.env.*.example

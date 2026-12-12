@@ -1,9 +1,9 @@
 import type { ProductRelease } from "../product-release";
 
-/** Production only evaluates a risk pack from a validated, signed-off Mongo release. */
-export function isSlaRiskReviewAvailable(nodeEnv: string | undefined, release?: ProductRelease | null): boolean {
+/** Local previews are allowed; production stays closed until a cryptographic pack verifier is available. */
+export function isSlaRiskReviewAvailable(nodeEnv: string | undefined, _release?: ProductRelease | null): boolean {
   if (nodeEnv === "development" || nodeEnv === "test") return true;
-  return release?.status === "signed_off" && Boolean(release.signedOffBy?.trim());
+  return false;
 }
 
 /** The handover's legal, scope, and delivery decisions block built-in SLA drafting. */

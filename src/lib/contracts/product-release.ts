@@ -110,8 +110,7 @@ export function parseProductRelease(value: unknown): ProductRelease | null {
   const item = record(value);
   if (!item || Object.keys(item).some((key) => !["_id", "sourceDigest", "packVersion", "status", "signedOffBy", "sourceFiles", "catalog", "plans", "promos", "slaRulePack", "slaDraftTemplate"].includes(key))
     || typeof item._id !== "string" || typeof item.packVersion !== "string"
-    || (item.status !== "draft" && item.status !== "signed_off")
-    || !(item.signedOffBy === null || typeof item.signedOffBy === "string" && item.signedOffBy.trim().length > 0 && item.signedOffBy.length <= 160)
+    || item.status !== "draft" || item.signedOffBy !== null
     || typeof item.sourceDigest !== "string" || !/^[a-f0-9]{64}$/.test(item.sourceDigest)
     || !record(item.sourceFiles) || !Array.isArray(item.catalog) || item.catalog.length !== 1
     || !item.catalog.every(validTemplate) || !Array.isArray(item.plans) || item.plans.length < 3 || item.plans.length > 20
@@ -123,7 +122,6 @@ export function parseProductRelease(value: unknown): ProductRelease | null {
 
   const sourceFiles = item.sourceFiles as Record<string, unknown>;
   if (Object.entries(sourceFiles).length > 200
-    || (item.status === "signed_off" && Object.keys(sourceFiles).length === 0)
     || Object.entries(sourceFiles).some(([name, hash]) => !/^[a-zA-Z0-9_./-]{1,200}$/.test(name)
     || name.startsWith("/") || name.split("/").includes("..") || typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash))) return null;
 
@@ -139,8 +137,7 @@ export function parseProductRelease(value: unknown): ProductRelease | null {
     slaDraftTemplate: item.slaDraftTemplate,
   };
   const expectedId = `${payload.packVersion}-${productReleaseDigest(payload).slice(0, 16)}`;
-  if (item._id !== expectedId || item.sourceDigest !== productReleaseDigest(payload)
-    || (payload.status === "signed_off") !== Boolean(payload.signedOffBy)) return null;
+  if (item._id !== expectedId || item.sourceDigest !== productReleaseDigest(payload)) return null;
 
   return { _id: item._id, sourceDigest: item.sourceDigest, ...payload };
 }

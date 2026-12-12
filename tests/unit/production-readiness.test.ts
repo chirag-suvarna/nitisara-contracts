@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
-import { productionReadiness } from "../../src/lib/config/production-readiness";
+import { coreRuntimeReadiness, optionalIntegrationConfiguration, productionReadiness } from "../../src/lib/config/production-readiness";
 import { STATIC_JS_FILE_LIMIT, STATIC_JS_TOTAL_LIMIT, staticJsReport } from "../../src/lib/perf/static-assets";
 import { EMPTY_ENV, READY_ENV } from "../fixtures/integration-env";
+
+const vercelConfig = JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")) as {
+  functions?: Record<string, { supportsCancellation?: boolean }>;
+};
+
+test("Vercel enables request cancellation only for non-persisting PDF routes", () => {
+  assert.deepEqual(vercelConfig.functions, {
+    "src/app/api/v1/contracts/file/route.ts": { supportsCancellation: true },
+    "src/app/api/v1/sla-intake/route.ts": { supportsCancellation: true },
+  });
+});
 
 test("production readiness reports a complete sandbox configuration without returning values", () => {
   const result = productionReadiness(READY_ENV);
@@ -34,6 +46,58 @@ test("invalid origin, non-sandbox billing, and illegal slug block production rea
   assert.ok(result.invalid.some((value) => value.startsWith("NEXT_PUBLIC_SITE_URL")));
   assert.ok(result.invalid.some((value) => value.startsWith("BILLING_MODE")));
   assert.ok(result.invalid.includes("PROJECT_SLUG"));
+});
+
+test("checked-in catalogue fixtures cannot be enabled by a Production runtime", () => {
+  const result = productionReadiness({ ...READY_ENV, NODE_ENV: "production", VERCEL_ENV: "production", NITISARA_CATALOG_FIXTURES: "1" });
+  assert.equal(result.ready, false);
+  assert.ok(result.invalid.includes("NITISARA_CATALOG_FIXTURES (fixture catalogue mode is forbidden in Production)"));
+});
+
+test("optional provider credentials do not block core runtime readiness and incomplete features remain unavailable", () => {
+  const env: Record<string, string> = { ...READY_ENV };
+  for (const name of [
+    "RESEND_API_KEY", "RESEND_FROM", "RESEND_TEMPLATE_ID", "SENTRY_DSN", "NEXT_PUBLIC_SENTRY_DSN",
+    "CRON_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_MONTHLY_PLAN_ID", "RAZORPAY_ANNUAL_PLAN_ID", "PAYPAL_CLIENT_ID",
+    "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID", "PAYPAL_MONTHLY_PLAN_ID", "PAYPAL_ANNUAL_PLAN_ID",
+    "QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY",
+  ]) env[name] = "";
+
+  assert.equal(productionReadiness(env).ready, false);
+  assert.equal(coreRuntimeReadiness(env).ready, true);
+  assert.ok(optionalIntegrationConfiguration(env).every((item) => item.status === "NOT APPLICABLE"));
+
+  const partial = optionalIntegrationConfiguration({ ...env, RESEND_API_KEY: "token-for-test" });
+  assert.deepEqual(partial.find((item) => item.service === "Resend"), {
+    service: "Resend", status: "FAIL", reasonCode: "optional_configuration_incomplete",
+  });
+  const configured = optionalIntegrationConfiguration({
+    ...env,
+    RESEND_API_KEY: "token-for-test", RESEND_FROM: "noreply@example.invalid", RESEND_TEMPLATE_ID: "template-fixture",
+  });
+  assert.deepEqual(configured.find((item) => item.service === "Resend"), {
+    service: "Resend", status: "NOT TESTED", reasonCode: "provider_connectivity_not_tested",
+  });
+});
+
+test("only explicit loopback staging may use HTTP, and Production still requires HTTPS", () => {
+  const loopback = productionReadiness({
+    ...READY_ENV,
+    NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000",
+    NITISARA_LOCAL_STAGING: "1",
+    VERCEL_ENV: "preview",
+  });
+  assert.equal(loopback.invalid.some((value) => value.startsWith("NEXT_PUBLIC_SITE_URL")), false);
+
+  for (const env of [
+    { ...READY_ENV, NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000" },
+    { ...READY_ENV, NEXT_PUBLIC_SITE_URL: "http://example.invalid", NITISARA_LOCAL_STAGING: "1", VERCEL_ENV: "preview" },
+    { ...READY_ENV, NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000", NITISARA_LOCAL_STAGING: "1", VERCEL_ENV: "production" },
+  ]) {
+    const result = productionReadiness(env);
+    assert.ok(result.invalid.some((value) => value.startsWith("NEXT_PUBLIC_SITE_URL")));
+  }
 });
 
 test("MongoDB database name rejects a connection URI without exposing it", () => {

@@ -5,12 +5,18 @@ import { readProviderReversal } from "@/lib/billing/provider-reversals";
 import { reversalTarget } from "@/lib/billing/reversal";
 import { handleSubscriptionEvent } from "@/lib/billing/subscription-settlement";
 import { BILLING_PROVIDERS, type BillingProvider } from "@/lib/billing/types";
-import { paypalVerificationBody, validRazorpayWebhook, validStripeWebhook, webhookTarget } from "@/lib/billing/webhook-events";
+import { paypalVerificationBody, providerWebhookEventId, validRazorpayWebhook, validStripeWebhook, webhookTarget } from "@/lib/billing/webhook-events";
 import { plainRecord } from "@/lib/contracts/input";
 import { productJson } from "@/lib/http/gated";
 import { declaredLengthOverLimit, PayloadTooLargeError, readLimitedBytes } from "@/lib/http/limits";
 import { productGate } from "@/lib/http/product-gate";
-import { readBillingOrderByReference, reverseBillingPayment } from "@/lib/mongo/store";
+import {
+  claimProviderWebhookEvent,
+  completeProviderWebhookEvent,
+  failProviderWebhookEvent,
+  readBillingOrderByReference,
+  reverseBillingPayment,
+} from "@/lib/mongo/store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -63,41 +69,63 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   }
   if (!payload) return reply({ error: "invalid_body" }, 400);
 
-  try {
-    if (provider === "paypal") {
+  if (provider === "paypal") {
+    try {
       const verificationBody = paypalVerificationBody(request.headers, secret, rawBody);
       if (!verificationBody || !await verifyPayPal(verificationBody)) return reply({ error: "unauthorized" }, 401);
+    } catch {
+      return reply({ error: "payments_unavailable" }, 503);
     }
+  }
 
+  const eventId = providerWebhookEventId(provider, payload, request.headers);
+  if (!eventId) return reply({ error: "invalid_body" }, 400);
+  const claimed = await claimProviderWebhookEvent(provider, eventId, new Date());
+  if (!claimed.ok) return reply({ error: claimed.error }, 503);
+  if (!claimed.claimed) {
+    return claimed.completed ? reply({ ok: true }) : reply({ error: "payment_pending" }, 503);
+  }
+
+  const retry = async (reason: string) => {
+    const failed = await failProviderWebhookEvent(provider, eventId, claimed.leaseId, reason);
+    if (!failed.ok || !failed.updated) return reply({ error: "payments_unavailable" }, 503);
+    return reply({ error: reason }, 503);
+  };
+  const complete = async () => {
+    const saved = await completeProviderWebhookEvent(provider, eventId, claimed.leaseId, new Date());
+    return saved.ok && saved.updated ? reply({ ok: true }) : reply({ error: "payment_pending" }, 503);
+  };
+
+  try {
     const reversal = reversalTarget(provider, payload);
     if (reversal) {
       const proof = await readProviderReversal(reversal);
       if (proof) {
         const reconciled = await reverseBillingPayment(proof, new Date());
-        if (!reconciled.ok) return reply({ error: reconciled.error }, 503);
+        if (!reconciled.ok) return retry(reconciled.error);
       }
-      return reply({ ok: true });
+      return complete();
     }
 
     const renewal = await handleSubscriptionEvent(provider, payload);
-    if (renewal === "retry") return reply({ error: "payment_pending" }, 503);
-    if (renewal === "handled") return reply({ ok: true });
+    if (renewal === "retry") return retry("payment_pending");
+    if (renewal === "handled") return complete();
 
     const target = webhookTarget(provider, payload);
-    if (!target) return reply({ ok: true });
+    if (!target) return complete();
     const { reference } = target;
     const lookup = await readBillingOrderByReference(provider, reference);
-    if (!lookup.ok) return reply({ error: lookup.error }, 503);
+    if (!lookup.ok) return retry(lookup.error);
     const order = lookup.order;
-    if (order?.status !== "pending") return reply({ ok: true });
+    if (order?.status !== "pending") return complete();
 
     const outcome = await settlePrepaidOrder(order, new Date(), target.observeOnly);
-    if (!outcome.ok) return reply({ error: outcome.error }, 503);
+    if (!outcome.ok) return retry(outcome.error);
     if (outcome.status === "pending" && target.retryPending) {
-      return reply({ error: "payment_pending" }, 503);
+      return retry("payment_pending");
     }
-    return reply({ ok: true });
+    return complete();
   } catch {
-    return reply({ error: "payments_unavailable" }, 503);
+    return retry("payments_unavailable");
   }
 }

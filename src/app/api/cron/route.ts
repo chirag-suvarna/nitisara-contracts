@@ -8,6 +8,7 @@ import { projectSlug } from "@/lib/config/slug";
 import { isCronAuthorized } from "@/lib/cron/authorize";
 import { cronMonitor } from "@/lib/cron/monitor";
 import { sweepAccountDeletions } from "@/lib/mongo/account-deletion";
+import { sweepContractOperations } from "@/lib/mongo/store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,8 +30,9 @@ async function handle(request: Request) {
   }
 
   const run = async () => {
+    const recoverContracts = async () => (await sweepContractOperations()).ok;
     const cleanup = await Promise.allSettled([
-      sweepPrepaidOrders(sandboxProviders(process.env), new Date()), sweepAccountDeletions(),
+      sweepPrepaidOrders(sandboxProviders(process.env), new Date()), sweepAccountDeletions(), recoverContracts(),
     ]);
     if (cleanup.some((result) => result.status === "rejected" || !result.value)) {
       throw new Error("maintenance_unavailable");

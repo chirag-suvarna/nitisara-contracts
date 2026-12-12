@@ -32,8 +32,18 @@ export function errorText(data: ApiFailure | null, fallback: string): string {
       return "This plan has no contracts left.";
     case "storage_unavailable":
       return "File storage is unavailable right now.";
+    case "operation_in_progress":
+      return "This contract is still saving. Wait a moment, then try again.";
+    case "operation_reconciliation_required":
+      return "This save needs recovery before it can be retried. Please try again later.";
+    case "idempotency_conflict":
+      return "This save key was already used for different contract details. Submit again to start a new save.";
     case "pdf_unsupported_text":
       return "This PDF cannot display some characters in the contract. Download Word (.rtf) to preserve the text.";
+    case "pdf_busy":
+      return "PDF generation is busy right now. Try again in a moment.";
+    case "pdf_unavailable":
+      return "PDF generation is unavailable right now. Try again shortly.";
     case "store_unavailable":
       return "The document store is unavailable.";
     case "payments_unavailable":

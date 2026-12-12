@@ -22,12 +22,12 @@ test("unsigned SLA drafts can be previewed locally but not generated in producti
   assert.equal(isSlaDraftPreviewAvailable(undefined), false);
 });
 
-test("production SLA risk text requires the active release to be signed off", () => {
+test("production SLA risk text stays closed until a cryptographic pack verifier is available", () => {
   const release = developmentProductRelease();
   assert.equal(isSlaRiskReviewAvailable("development"), true);
   assert.equal(isSlaRiskReviewAvailable("test"), true);
   assert.equal(isSlaRiskReviewAvailable("production", release), false);
-  assert.equal(isSlaRiskReviewAvailable("production", { ...release, status: "signed_off", signedOffBy: "legal-review" }), true);
+  assert.equal(isSlaRiskReviewAvailable("production", { ...release, status: "signed_off", signedOffBy: "legal-review" }), false);
   assert.equal(isSlaRiskReviewAvailable(undefined), false);
   assert.equal(isSlaRiskReviewAvailable("unexpected"), false);
 });

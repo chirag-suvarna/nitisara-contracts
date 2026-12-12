@@ -20,25 +20,15 @@ import { displayName, initialsOf } from "@/lib/contracts/overview";
 import { canGenerate, isPaidPlan, planAllowance, planByKey, usageRing } from "@/lib/contracts/plans";
 
 
-import type { PublicContract, PublicTemplate, ShellData, Viewer } from "@/lib/contracts/records";
+import { contractListItem, type CollectionPageInfo, type ContractListItem, type PublicContract, type PublicTemplate, type ShellData, type Viewer } from "@/lib/contracts/records";
 
 import type { ContractTemplate, Plan } from "@/lib/contracts/types";
 
 import { createClient } from "@/lib/supabase/client";
 
-import { AdminPanel } from "./admin-views";
-
-import { AuthDialog } from "./auth-dialog";
-
-import { BillingReturn } from "./billing-dialog";
-
 import { apiJson, errorText, readSessionJson, SIGN_IN_INTENT, writeSessionJson } from "./client-api";
 
-import { GeneratorDialog } from "./generator-dialog";
-
 import { Icon } from "./icons";
-
-import { SettingsDialog } from "./settings-dialog";
 import workspace from "./workspace-pages.module.css";
 import {
   DoneLoadingSkeleton,
@@ -49,11 +39,9 @@ import {
 } from "./workspace-skeletons";
 import { WorkspaceHero } from "./workspace-hero";
 
-import { SlaIntakeDialog, type SlaIntakeResult, type SlaIntakeSubmission } from "./sla-intake-dialog";
+import type { SlaIntakeResult, SlaIntakeSubmission } from "./sla-intake-dialog";
 
 import { closeMenu, ShellEffects } from "./shell-effects";
-
-import { TemplateBuilder } from "./template-builder";
 
 import { useTheme } from "./theme-client";
 
@@ -76,6 +64,14 @@ const WorkspaceHowItWorks = dynamic(() => import("./workspace-how").then((module
 const WorkspaceFooter = dynamic(() => import("./workspace-footer").then((module) => module.WorkspaceFooter), {
   loading: () => <WorkspaceFooterLoadingSkeleton />,
 });
+
+const AdminPanel = dynamic(() => import("./admin-views").then((module) => module.AdminPanel));
+const AuthDialog = dynamic(() => import("./auth-dialog").then((module) => module.AuthDialog));
+const BillingReturn = dynamic(() => import("./billing-dialog").then((module) => module.BillingReturn));
+const GeneratorDialog = dynamic(() => import("./generator-dialog").then((module) => module.GeneratorDialog));
+const SettingsDialog = dynamic(() => import("./settings-dialog").then((module) => module.SettingsDialog));
+const SlaIntakeDialog = dynamic(() => import("./sla-intake-dialog").then((module) => module.SlaIntakeDialog));
+const TemplateBuilder = dynamic(() => import("./template-builder").then((module) => module.TemplateBuilder));
 
 function DeferredWorkspaceSection({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -139,11 +135,13 @@ function uploadCard(item: PublicTemplate, catalog: readonly ContractTemplate[]):
 
 }
 
-export function AppShell(shell: ShellData & {
+export type AppShellProps = ShellData & {
   checkout: { id: string; cancelled: boolean; subscription?: boolean } | null;
   initialTemplateId?: string | null;
   openPlans?: boolean;
-}) {
+};
+
+export function AppShell(shell: AppShellProps) {
 
   const router = useRouter();
 
@@ -195,7 +193,7 @@ export function AppShell(shell: ShellData & {
 
   const sessionUserId = shell.viewer?.id;
 
-  const [contracts, setRemoteContracts] = useState<PublicContract[]>([]);
+  const [contracts, setRemoteContracts] = useState<ContractListItem[]>([]);
 
   const [remoteTemplates, setRemoteTemplates] = useState<PublicTemplate[]>([]);
 
@@ -215,9 +213,21 @@ export function AppShell(shell: ShellData & {
 
   const [templateError, setTemplateError] = useState("");
 
-  const [contractsTruncated, setContractsTruncated] = useState(false);
+  const [contractsPageInfo, setContractsPageInfo] = useState<CollectionPageInfo | null>(null);
 
-  const [templatesTruncated, setTemplatesTruncated] = useState(false);
+  const [templatesPageInfo, setTemplatesPageInfo] = useState<CollectionPageInfo | null>(null);
+
+  const [contractsLoadingMore, setContractsLoadingMore] = useState(false);
+
+  const [templatesLoadingMore, setTemplatesLoadingMore] = useState(false);
+
+  const contractsLoadingMoreRef = useRef(false);
+
+  const contractsRequestGeneration = useRef(0);
+
+  const templatesLoadingMoreRef = useRef(false);
+
+  const templatesRequestGeneration = useRef(0);
 
   const [contractsRevision, setContractsRevision] = useState(0);
 
@@ -228,6 +238,20 @@ export function AppShell(shell: ShellData & {
   const contractsOwner = useRef<{ id: string; store: ShellData["store"] } | null>(null);
 
   const templatesOwner = useRef<{ id: string; store: ShellData["store"] } | null>(null);
+
+  const refreshContracts = useCallback(() => {
+    contractsRequestGeneration.current += 1;
+    contractsLoadingMoreRef.current = false;
+    setContractsLoadingMore(false);
+    setContractsRevision((version) => version + 1);
+  }, []);
+
+  const refreshTemplates = useCallback(() => {
+    templatesRequestGeneration.current += 1;
+    templatesLoadingMoreRef.current = false;
+    setTemplatesLoadingMore(false);
+    setTemplatesRevision((version) => version + 1);
+  }, []);
 
   const showToast = useCallback((message: string) => {
 
@@ -284,11 +308,16 @@ export function AppShell(shell: ShellData & {
   }, []);
 
   useEffect(() => {
+    const generation = ++contractsRequestGeneration.current;
+    contractsLoadingMoreRef.current = false;
+    setContractsLoadingMore(false);
     if (!sessionUserId || shell.store !== "ready") {
       contractsOwner.current = null;
       setContractsLoadedFor(null);
       setRemoteContracts([]);
-      setContractsTruncated(false);
+      setContractsPageInfo(null);
+      contractsLoadingMoreRef.current = false;
+      setContractsLoadingMore(false);
       setListError("");
       setContractsReady(true);
       return;
@@ -297,15 +326,17 @@ export function AppShell(shell: ShellData & {
     if (contractsOwner.current?.id !== sessionUserId || contractsOwner.current.store !== shell.store) {
       setContractsReady(false);
       setListError("");
-      setContractsTruncated(false);
+      setContractsPageInfo(null);
+      setRemoteContracts([]);
       contractsOwner.current = { id: sessionUserId, store: shell.store };
     }
-    void apiJson<{ contracts: PublicContract[]; truncated: boolean }>("/api/v1/contracts").then((result) => {
-      if (cancel) return;
+    void apiJson<{ items?: ContractListItem[]; contracts: ContractListItem[]; pageInfo: CollectionPageInfo }>("/api/v1/contracts?limit=25").then((result) => {
+      if (cancel || generation !== contractsRequestGeneration.current) return;
       setContractsLoadedFor(sessionUserId);
-      if (result.ok && Array.isArray(result.data.contracts)) {
-        setRemoteContracts(result.data.contracts);
-        setContractsTruncated(Boolean(result.data.truncated));
+      const items = result.ok ? result.data.items ?? result.data.contracts : null;
+      if (result.ok && Array.isArray(items)) {
+        setRemoteContracts(items);
+        setContractsPageInfo(result.data.pageInfo);
         setListError("");
       } else {
         setRemoteContracts([]);
@@ -313,7 +344,10 @@ export function AppShell(shell: ShellData & {
       }
       setContractsReady(true);
     });
-    return () => { cancel = true; };
+    return () => {
+      cancel = true;
+      if (generation === contractsRequestGeneration.current) contractsRequestGeneration.current += 1;
+    };
   }, [sessionUserId, shell.store, contractsRevision]);
 
   useEffect(() => {
@@ -322,19 +356,26 @@ export function AppShell(shell: ShellData & {
       return;
     }
     const controller = new AbortController();
-    void apiJson<{ contracts: PublicContract[] }>("/api/v1/contracts/review", { signal: controller.signal, cache: "no-store" }).then((result) => {
+    void apiJson<{ contracts: ContractListItem[]; pendingCount?: number }>("/api/v1/contracts/review?limit=25", { signal: controller.signal, cache: "no-store" }).then((result) => {
       if (controller.signal.aborted) return;
-      if (result.ok) setAdvisorPendingCount(result.data.contracts.filter((item) => item.review.status === "pending").length);
+      if (result.ok) setAdvisorPendingCount(typeof result.data.pendingCount === "number"
+        ? result.data.pendingCount
+        : result.data.contracts.filter((item) => item.review.status === "pending").length);
     });
     return () => controller.abort();
   }, [sessionUserId, shell.store, shell.isAdvisor, contractsRevision]);
 
   useEffect(() => {
+    const generation = ++templatesRequestGeneration.current;
+    templatesLoadingMoreRef.current = false;
+    setTemplatesLoadingMore(false);
     if (!sessionUserId || shell.store !== "ready") {
       templatesOwner.current = null;
       setTemplatesLoadedFor(null);
       setRemoteTemplates([]);
-      setTemplatesTruncated(false);
+      setTemplatesPageInfo(null);
+      templatesLoadingMoreRef.current = false;
+      setTemplatesLoadingMore(false);
       setTemplateError("");
       setTemplatesReady(true);
       return;
@@ -343,15 +384,17 @@ export function AppShell(shell: ShellData & {
     if (templatesOwner.current?.id !== sessionUserId || templatesOwner.current.store !== shell.store) {
       setTemplatesReady(false);
       setTemplateError("");
-      setTemplatesTruncated(false);
+      setTemplatesPageInfo(null);
+      setRemoteTemplates([]);
       templatesOwner.current = { id: sessionUserId, store: shell.store };
     }
-    void apiJson<{ templates: PublicTemplate[]; truncated: boolean }>("/api/v1/templates").then((result) => {
-      if (cancel) return;
+    void apiJson<{ items?: PublicTemplate[]; templates: PublicTemplate[]; pageInfo: CollectionPageInfo }>("/api/v1/templates?limit=25").then((result) => {
+      if (cancel || generation !== templatesRequestGeneration.current) return;
       setTemplatesLoadedFor(sessionUserId);
-      if (result.ok && Array.isArray(result.data.templates)) {
-        setRemoteTemplates(result.data.templates);
-        setTemplatesTruncated(Boolean(result.data.truncated));
+      const items = result.ok ? result.data.items ?? result.data.templates : null;
+      if (result.ok && Array.isArray(items)) {
+        setRemoteTemplates(items);
+        setTemplatesPageInfo(result.data.pageInfo);
         setTemplateError("");
       } else {
         setRemoteTemplates([]);
@@ -359,8 +402,55 @@ export function AppShell(shell: ShellData & {
       }
       setTemplatesReady(true);
     });
-    return () => { cancel = true; };
+    return () => {
+      cancel = true;
+      if (generation === templatesRequestGeneration.current) templatesRequestGeneration.current += 1;
+    };
   }, [sessionUserId, shell.store, templatesRevision]);
+
+  const loadMoreContracts = useCallback(async () => {
+    const cursor = contractsPageInfo?.nextCursor;
+    if (!cursor || contractsLoadingMoreRef.current || !sessionUserId || shell.store !== "ready") return;
+    const generation = contractsRequestGeneration.current;
+    contractsLoadingMoreRef.current = true;
+    setContractsLoadingMore(true);
+    setListError("");
+    const query = new URLSearchParams({ limit: String(contractsPageInfo.limit), cursor });
+    const result = await apiJson<{ items?: ContractListItem[]; contracts: ContractListItem[]; pageInfo: CollectionPageInfo }>(`/api/v1/contracts?${query}`);
+    if (generation !== contractsRequestGeneration.current) return;
+    contractsLoadingMoreRef.current = false;
+    setContractsLoadingMore(false);
+    if (contractsOwner.current?.id !== sessionUserId || contractsOwner.current.store !== shell.store) return;
+    if (!result.ok) { setListError(errorText(result.data, "More saved contracts could not be loaded.")); return; }
+    const next = result.data.items ?? result.data.contracts;
+    setRemoteContracts((current) => {
+      const seen = new Set(current.map((item) => item.id));
+      return [...current, ...next.filter((item) => !seen.has(item.id))];
+    });
+    setContractsPageInfo(result.data.pageInfo);
+  }, [contractsPageInfo, sessionUserId, shell.store]);
+
+  const loadMoreTemplates = useCallback(async () => {
+    const cursor = templatesPageInfo?.nextCursor;
+    if (!cursor || templatesLoadingMoreRef.current || !sessionUserId || shell.store !== "ready") return;
+    const generation = templatesRequestGeneration.current;
+    templatesLoadingMoreRef.current = true;
+    setTemplatesLoadingMore(true);
+    setTemplateError("");
+    const query = new URLSearchParams({ limit: String(templatesPageInfo.limit), cursor });
+    const result = await apiJson<{ items?: PublicTemplate[]; templates: PublicTemplate[]; pageInfo: CollectionPageInfo }>(`/api/v1/templates?${query}`);
+    if (generation !== templatesRequestGeneration.current) return;
+    templatesLoadingMoreRef.current = false;
+    setTemplatesLoadingMore(false);
+    if (templatesOwner.current?.id !== sessionUserId || templatesOwner.current.store !== shell.store) return;
+    if (!result.ok) { setTemplateError(errorText(result.data, "More uploaded templates could not be loaded.")); return; }
+    const next = result.data.items ?? result.data.templates;
+    setRemoteTemplates((current) => {
+      const seen = new Set(current.map((item) => item.id));
+      return [...current, ...next.filter((item) => !seen.has(item.id))];
+    });
+    setTemplatesPageInfo(result.data.pageInfo);
+  }, [sessionUserId, shell.store, templatesPageInfo]);
 
   const viewer = localViewer ?? shell.viewer;
 
@@ -607,9 +697,10 @@ export function AppShell(shell: ShellData & {
 
   const onSaved = (contract: PublicContract) => {
 
-    setContractsRevision((version) => version + 1);
+    refreshContracts();
 
-    setRemoteContracts((prev) => [contract, ...prev.filter((item) => item.id !== contract.id)]);
+    const summary = contractListItem(contract);
+    setRemoteContracts((prev) => [summary, ...prev.filter((item) => item.id !== contract.id)]);
 
     setLocalViewer((current) => {
 
@@ -623,7 +714,7 @@ export function AppShell(shell: ShellData & {
 
   };
 
-  async function requestReview(contract: PublicContract) {
+  async function requestReview(contract: ContractListItem) {
 
     const result = await apiJson<{ contract: PublicContract }>("/api/v1/contracts/review", {
 
@@ -641,9 +732,10 @@ export function AppShell(shell: ShellData & {
 
     }
 
-    setContractsRevision((version) => version + 1);
+    refreshContracts();
 
-    setRemoteContracts((prev) => prev.map((item) => item.id === contract.id ? result.data.contract : item));
+    const summary = contractListItem(result.data.contract);
+    setRemoteContracts((prev) => prev.map((item) => item.id === contract.id ? summary : item));
 
     showToast("Sent for review.");
 
@@ -704,9 +796,9 @@ export function AppShell(shell: ShellData & {
 
     setRemoteTemplates([]);
 
-    setContractsTruncated(false);
+    setContractsPageInfo(null);
 
-    setTemplatesTruncated(false);
+    setTemplatesPageInfo(null);
 
     router.refresh();
 
@@ -958,9 +1050,11 @@ export function AppShell(shell: ShellData & {
 
         ) : null}
 
-        {view === "done" && contractsReadyForViewer && contractsTruncated ? <p className="note">Showing the 200 most recent saved contracts.</p> : null}
+        {view === "admin-contracts" && templatesReadyForViewer && templatesPageInfo?.hasNextPage ? <p className="note">Showing {visibleRemoteTemplates.length.toLocaleString("en-IN")} uploaded templates. Load more to reach older uploads.</p> : null}
 
-        {view === "admin-contracts" && templatesReadyForViewer && templatesTruncated ? <p className="note">Showing the 200 most recent uploaded templates.</p> : null}
+        {view === "admin-contracts" && templatesPageInfo?.hasNextPage ? <button type="button" className="btn secondary" onClick={() => void loadMoreTemplates()} disabled={templatesLoadingMore}>
+          {templatesLoadingMore ? "Loading…" : "Load more uploaded templates"}
+        </button> : null}
 
         <div hidden={adminMode || view !== "templates"}>
           <TemplatesView
@@ -970,6 +1064,9 @@ export function AppShell(shell: ShellData & {
             riskReviewAvailable={shell.riskReviewAvailable}
             signedIn={Boolean(viewer)}
             loading={templatesLoading}
+            hasNextPage={Boolean(templatesPageInfo?.hasNextPage)}
+            loadingRemoteMore={templatesLoadingMore}
+            onLoadMore={loadMoreTemplates}
             active={!adminMode && view === "templates"}
           />
         </div>
@@ -979,6 +1076,9 @@ export function AppShell(shell: ShellData & {
             <DoneView contracts={visibleContracts} catalog={shell.catalog} plain={plain} accountKnown={accountKnown}
               onBrowse={() => openUser("templates")}
               canOpenReview={shell.isAdvisor && !shell.isAdmin}
+              hasNextPage={Boolean(contractsPageInfo?.hasNextPage)}
+              loadingMore={contractsLoadingMore}
+              onLoadMore={loadMoreContracts}
               onOpenReview={(id) => { setReviewSelection(id); openUser("review"); }}
               onRequestReview={(item) => requestReview(item)} />
           ) : <DoneLoadingSkeleton />}
@@ -994,8 +1094,9 @@ export function AppShell(shell: ShellData & {
               onPendingChange={onAdvisorPendingChange}
               catalog={shell.catalog}
               onUpdated={(next) => {
-                setContractsRevision((version) => version + 1);
-                setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
+                refreshContracts();
+                const summary = contractListItem(next);
+                setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? summary : item)));
               }}
               onToast={showToast}
             />
@@ -1016,19 +1117,20 @@ export function AppShell(shell: ShellData & {
               onPendingChange={onAdvisorPendingChange}
               catalog={shell.catalog}
               onUpdated={(next) => {
-                setContractsRevision((version) => version + 1);
-                setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? { ...item, ...next } : item)));
+                refreshContracts();
+                const summary = contractListItem(next);
+                setRemoteContracts((prev) => prev.map((item) => (item.id === next.id ? summary : item)));
               }}
               onToast={showToast}
             /> : <TemplateBuilder store={shell.store} templates={visibleRemoteTemplates}
 
               onUploaded={(item) => {
-                setTemplatesRevision((version) => version + 1);
+                refreshTemplates();
                 setRemoteTemplates((prev) => [item, ...prev.filter((row) => row.id !== item.id)]);
               }}
 
               onRemoved={(id) => {
-                setTemplatesRevision((version) => version + 1);
+                refreshTemplates();
                 setRemoteTemplates((prev) => prev.filter((row) => row.id !== id));
               }}
 
@@ -1057,7 +1159,7 @@ export function AppShell(shell: ShellData & {
         </DeferredWorkspaceSection>
       ) : null}
 
-      {viewer ? <SlaIntakeDialog open={slaIntakeOpen} onClose={() => {
+      {viewer && slaIntakeOpen ? <SlaIntakeDialog open={slaIntakeOpen} onClose={() => {
         setSlaIntakeOpen(false);
         window.setTimeout(() => {
           if (slaIntakeTrigger.current?.isConnected) slaIntakeTrigger.current.focus();
@@ -1083,27 +1185,27 @@ export function AppShell(shell: ShellData & {
         return response.data;
       }} /> : null}
 
-      <GeneratorDialog template={template} open={generatorOpen && (previewOnly || Boolean(viewer))} plain={plain} previewOnly={previewOnly}
+      {generatorOpen && (previewOnly || Boolean(viewer)) ? <GeneratorDialog template={template} open plain={plain} previewOnly={previewOnly}
 
         onClose={() => setGeneratorOpen(false)} onUse={() => template && openTemplate(template)}
 
-        onDone={() => { setGeneratorOpen(false); openUser("done"); }} onSaved={onSaved} onToast={showToast} />
+        onDone={() => { setGeneratorOpen(false); openUser("done"); }} onSaved={onSaved} onToast={showToast} /> : null}
 
-      <AuthDialog open={authOpen} purpose={authPurpose} onClose={() => {
+      {authOpen ? <AuthDialog open purpose={authPurpose} onClose={() => {
 
         setAuthOpen(false);
 
         if (!finishedAuth.current) writeSessionJson(SIGN_IN_INTENT, null);
 
-      }} onViewer={(next) => { finishedAuth.current = true; setLocalViewer(next); }} />
+      }} onViewer={(next) => { finishedAuth.current = true; setLocalViewer(next); }} /> : null}
 
-      <SettingsDialog open={Boolean(viewer) && (settingsOpen || billing !== null)} viewer={viewer} plans={plans}
+      {Boolean(viewer) && (settingsOpen || billing !== null) ? <SettingsDialog open viewer={viewer} plans={plans}
 
         cycle={billing} initialTab={settingsTab} onLogout={logout}
 
         onClose={() => { setSettingsOpen(false); setBilling(null); }} onViewer={setLocalViewer}
 
-        onCycle={setBilling} onToast={showToast} />
+        onCycle={setBilling} onToast={showToast} /> : null}
 
       {toast ? (
 

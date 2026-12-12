@@ -30,6 +30,7 @@ export function runSentryCli(
   args: string[],
   env: NodeJS.ProcessEnv = process.env,
   timeout = 20_000,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<SentryCliResult> {
   const deadline = Number.isFinite(timeout) ? Math.max(0, timeout) : 20_000;
   const grace = Math.min(TERMINATION_GRACE_MS, Math.floor(deadline / 4));
@@ -61,7 +62,7 @@ export function runSentryCli(
     };
 
     const forceKillProcessTree = () => {
-      if (process.platform !== "win32" || child.pid === undefined) {
+      if (platform !== "win32" || child.pid === undefined) {
         forceKillDirectChild();
         return;
       }
@@ -85,7 +86,7 @@ export function runSentryCli(
       if (terminationStarted) return;
       terminationStarted = true;
       failure = error;
-      if (process.platform === "win32") {
+      if (platform === "win32") {
         forceKillProcessTree();
         return;
       }

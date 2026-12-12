@@ -5,6 +5,7 @@ import test from "node:test";
 import { BSON, BSONRegExp, Double, Int32, Long, MongoClient } from "mongodb";
 import type { Collection, Document } from "mongodb";
 
+import { createMongoConnectionLifecycle } from "../../src/lib/mongo/connection-lifecycle";
 import { mongoMigrationOptions, mongoPoolOptions } from "../../src/lib/mongo/options";
 
 const { maybeAddIdToDocuments } = createRequire(import.meta.url)("mongodb/lib/utils") as {
@@ -19,7 +20,79 @@ test("the pool matches a single serverless instance", () => {
     serverSelectionTimeoutMS: 5_000,
     connectTimeoutMS: 10_000,
     socketTimeoutMS: 20_000,
+    waitQueueTimeoutMS: 5_000,
   });
+});
+
+test("Mongo connection lifecycle shares concurrent connection attempts", async () => {
+  let attempts = 0;
+  let release: (() => void) | undefined;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const client = {
+    connect() {
+      attempts += 1;
+      return ready;
+    },
+    async close() {},
+  };
+  const lifecycle = createMongoConnectionLifecycle(() => client);
+
+  const first = lifecycle.connect();
+  const second = lifecycle.connect();
+  await Promise.resolve();
+  assert.equal(attempts, 1);
+  release?.();
+
+  assert.strictEqual(await first, client);
+  assert.strictEqual(await second, client);
+  assert.strictEqual(lifecycle.getClient(), client);
+});
+
+test("Mongo connection failure starts best-effort cleanup and allows retry with a fresh client", async () => {
+  const connectionError = new Error("connection failed");
+  const cleanupError = new Error("close failed");
+  let closeCalls = 0;
+  let connectCalls = 0;
+  const failed = {
+    connect(): Promise<unknown> {
+      connectCalls += 1;
+      return Promise.reject(connectionError);
+    },
+    close(): Promise<unknown> {
+      closeCalls += 1;
+      return Promise.reject(cleanupError);
+    },
+  };
+  const recovered = {
+    async connect() {},
+    async close() {},
+  };
+  const clients = [failed, recovered];
+  const lifecycle = createMongoConnectionLifecycle(() => clients.shift() ?? null);
+
+  const first = lifecycle.connect();
+  const second = lifecycle.connect();
+  await Promise.all([
+    assert.rejects(first, (error: unknown) => error === connectionError),
+    assert.rejects(second, (error: unknown) => error === connectionError),
+  ]);
+  assert.equal(connectCalls, 1);
+  assert.equal(closeCalls, 1);
+  assert.strictEqual(lifecycle.getClient(), recovered);
+  assert.strictEqual(await lifecycle.connect(), recovered);
+});
+
+test("missing Mongo configuration creates no client", async () => {
+  let createCalls = 0;
+  const lifecycle = createMongoConnectionLifecycle(() => {
+    createCalls += 1;
+    return null;
+  });
+
+  assert.equal(await lifecycle.connect(), null);
+  assert.equal(createCalls, 1);
 });
 
 test("Mongo migration keeps BSON numeric types when copying documents", () => {

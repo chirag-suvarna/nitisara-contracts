@@ -29,6 +29,9 @@ export function TemplatesView({
   riskReviewAvailable,
   signedIn,
   loading = false,
+  hasNextPage = false,
+  loadingRemoteMore = false,
+  onLoadMore,
   active = true,
 }: {
   templates: readonly ContractTemplate[];
@@ -37,6 +40,9 @@ export function TemplatesView({
   riskReviewAvailable: boolean;
   signedIn: boolean;
   loading?: boolean;
+  hasNextPage?: boolean;
+  loadingRemoteMore?: boolean;
+  onLoadMore?: () => void;
   active?: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -175,6 +181,9 @@ export function TemplatesView({
             setCat("All");
             searchInput.current?.focus();
           }}>Clear search &amp; filters</button>
+          {hasNextPage && onLoadMore ? <button type="button" className={styles.reset} onClick={onLoadMore} disabled={loadingRemoteMore}>
+            {loadingRemoteMore ? "Loading uploaded templates…" : "Load more uploaded templates to continue search"}
+          </button> : null}
         </div>
       ) : (
         <>
@@ -185,8 +194,11 @@ export function TemplatesView({
           </div>
           <div className={styles.sentinel} ref={sentinel} aria-hidden="true" />
           <p className={styles.loadNote} aria-live="polite">
-            {loadingMore ? "Loading more templates…" : visibleCount < shown.length ? `Showing ${visibleCount} of ${shown.length} — scroll for more` : ""}
+            {loadingMore ? "Loading more templates…" : loadingRemoteMore ? "Loading uploaded templates…" : visibleCount < shown.length ? `Showing ${visibleCount} of ${shown.length} — scroll for more` : hasNextPage ? "Some uploaded templates are not loaded. Search covers loaded uploads; load more to include older templates." : ""}
           </p>
+          {hasNextPage && onLoadMore ? <button type="button" className={styles.reset} onClick={onLoadMore} disabled={loadingRemoteMore}>
+            {loadingRemoteMore ? "Loading uploaded templates…" : "Load more uploaded templates"}
+          </button> : null}
         </>
       )}
     </section>

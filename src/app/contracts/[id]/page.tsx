@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { absolutePublicUrl, categoryPath, templatePath } from "@/lib/seo/public-pages";
+import { absolutePublicUrl, categoryPath, lookupPublicTemplate, templatePath } from "@/lib/seo/public-pages";
 import { loadPublicProductContent } from "@/lib/seo/product-content";
 
-import { Breadcrumbs, JsonLd, PublicSite } from "@/components/seo/public-site";
+import { Breadcrumbs, JsonLd, PublicContentUnavailable, PublicSite } from "@/components/seo/public-site";
 import styles from "@/components/seo/public-site.module.css";
 
 type RouteProps = { params: Promise<{ id: string }> };
@@ -13,8 +13,12 @@ type RouteProps = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
   const { id } = await params;
   const content = await loadPublicProductContent();
-  const template = content.catalog.find((item) => item.id === id);
-  if (!template) return { title: "Contract template not found" };
+  const lookup = lookupPublicTemplate(content, id);
+  if (lookup.kind === "unavailable") {
+    return { title: "Contract catalogue temporarily unavailable", robots: { index: false, follow: false } };
+  }
+  if (lookup.kind === "not-found") return { title: "Contract template not found" };
+  const template = lookup.value;
   const title = `${template.name} template`;
   const description = content.riskReviewAvailable
     ? `${template.desc} Preview the agreement wording and use the guided intake for a preliminary risk review.`
@@ -31,8 +35,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 export default async function ContractTemplatePage({ params }: RouteProps) {
   const { id } = await params;
   const content = await loadPublicProductContent();
-  const template = content.catalog.find((item) => item.id === id);
-  if (!template) notFound();
+  const lookup = lookupPublicTemplate(content, id);
+  if (lookup.kind === "unavailable") return <PublicContentUnavailable active="contracts" />;
+  if (lookup.kind === "not-found") notFound();
+  const template = lookup.value;
   const path = templatePath(template.id);
   const riskReviewAvailable = content.riskReviewAvailable;
 

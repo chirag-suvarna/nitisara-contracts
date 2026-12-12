@@ -8,6 +8,7 @@ import { checkoutRefusal } from "@/lib/contracts/flows";
 import { normalizePromoCode } from "@/lib/contracts/promos";
 import { openProduct, openProductGet, productJson } from "@/lib/http/gated";
 import { sessionOrResponse } from "@/lib/http/product-auth";
+import { ownerPaymentsScope, readPageRequest } from "@/lib/mongo/pagination";
 import { listPaymentReceipts, prepareBillingOrder, readBillingOrder, readPaymentReceipt, storeBillingRedirect, storeConfigured } from "@/lib/mongo/store";
 
 export const dynamic = "force-dynamic";
@@ -34,10 +35,15 @@ export async function GET(request: Request) {
       return new Response(Buffer.from(file), { headers });
     }
     const before = params.get("before");
+    if (before !== null && params.has("cursor")) return productJson({ error: "invalid_body" }, 400, headers);
     if (before !== null && !checkoutId(before)) return productJson({ error: "invalid_body" }, 400, headers);
-    const result = await listPaymentReceipts(session.user.id, before);
+    const paging = new URLSearchParams(params);
+    if (!paging.has("limit")) paging.set("limit", "20");
+    const page = readPageRequest(paging, ownerPaymentsScope(session.user.id), 20);
+    if (!page.ok) return productJson({ error: page.error }, 400, headers);
+    const result = await listPaymentReceipts(session.user.id, before, page.page);
     if (!result.ok) return productJson({ error: result.error }, 503, headers);
-    return productJson({ receipts: result.receipts, next: result.next }, 200, headers);
+    return productJson({ items: result.receipts, receipts: result.receipts, next: result.next, pageInfo: result.pageInfo }, 200, headers);
   }
   const providers = storeConfigured() ? sandboxProviders(process.env) : [];
   return productJson({ providers }, 200, headers);

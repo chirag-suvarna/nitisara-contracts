@@ -1,13 +1,21 @@
 {
   "name": "contractgenerate",
   "private": true,
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "build": "tsx scripts/build-preflight.ts && next build && tsx scripts/check-build-size.ts",
+    "build": "tsx scripts/compile-rulepack.ts --check && tsx scripts/build-preflight.ts && next build && tsx scripts/check-build-size.ts",
+    "pack:compile": "tsx scripts/compile-rulepack.ts --write",
+    "pack:check": "tsx scripts/compile-rulepack.ts --check",
+    "release:qualify": "tsx scripts/release-qualification.ts",
+    "prerelease:qualify": "node scripts/require-node-runtime.mjs",
     "dev": "next dev",
     "start": "next start",
+    "predev": "node scripts/require-node-runtime.mjs",
+    "prestart": "node scripts/require-node-runtime.mjs",
     "typecheck": "tsc --noEmit",
-    "test:mutation": "node --experimental-require-module ./node_modules/@stryker-mutator/core/bin/stryker.js run",
-    "test": "tsx --test tests/unit/http-compress.test.ts tests/unit/http-limits.test.ts tests/unit/http-client-ip.test.ts tests/unit/http-respond.test.ts tests/unit/api-gate.test.ts tests/edge/api-gate.test.ts tests/unit/email-message.test.ts tests/unit/email-deliver.test.ts tests/unit/graphql-schema.test.ts tests/unit/mongo-options.test.ts tests/unit/mongo-migration.test.ts tests/unit/r2-copy.test.ts tests/unit/latency.test.ts tests/unit/integration-props.test.ts tests/unit/project-slug.test.ts tests/unit/infra-names.test.ts tests/unit/sentry-cli-fallback.test.ts tests/unit/check-build-size-env.test.ts tests/unit/playwright-dist-dir.test.ts tests/unit/pnpm-store-layout.test.ts tests/unit/public-pages.test.ts tests/unit/public-social-links.test.ts tests/unit/auth-intent.test.ts tests/unit/auth-recent.test.ts tests/unit/auth-oauth.test.ts tests/unit/auth-oauth-tab.test.ts tests/unit/auth-email-template.test.ts tests/unit/staff-access.test.ts tests/unit/product-icon.test.ts tests/unit/production-readiness.test.ts tests/unit/health-response.test.ts tests/unit/env-contract.test.ts tests/edge/http-compress.test.ts tests/edge/http-limits.test.ts tests/edge/http-client-ip.test.ts tests/edge/http-respond.test.ts tests/edge/email-message.test.ts tests/edge/email-deliver.test.ts tests/edge/graphql-schema.test.ts tests/edge/integration-props.test.ts tests/edge/project-slug.test.ts tests/unit/contracts-domain.test.ts tests/edge/contracts-domain.test.ts tests/unit/contracts-product.test.ts tests/unit/settings-name-draft.test.ts tests/unit/library-views.test.ts tests/unit/review-document.test.ts tests/unit/product-release.test.ts tests/unit/sla-paragraph.test.ts tests/unit/sla-cities.test.ts tests/unit/sla-scope.test.ts tests/unit/sla-probes.test.ts tests/unit/sla-engine.test.ts tests/unit/sla-submission.test.ts tests/unit/sla-draft-input.test.ts tests/unit/sla-pdf-preview.test.ts tests/unit/sla-intake-flow.test.ts tests/unit/sla-availability.test.ts tests/unit/prototype-contract.test.ts tests/unit/billing-terms.test.ts tests/unit/billing-stripe.test.ts tests/unit/billing-subscriptions.test.ts tests/unit/razorpay.test.ts tests/unit/billing-webhooks.test.ts tests/edge/contracts-product.test.ts && vitest run",
+    "test:mutation": "bash scripts/test-mutation.sh",
+    "test": "tsx --test tests/unit/staging-config.test.ts tests/unit/infra-readonly.test.ts tests/unit/gitignore.test.ts tests/unit/staging-r2-write.test.ts tests/unit/pack-release.test.ts tests/unit/pack-verification-vectors.test.ts tests/unit/catalog-fixtures.test.ts tests/unit/release-qualification.test.ts tests/unit/runtime-readiness.test.ts tests/unit/pdf-worker-probe.test.ts tests/unit/http-compress.test.ts tests/unit/http-limits.test.ts tests/unit/http-client-ip.test.ts tests/unit/http-respond.test.ts tests/unit/readiness-access.test.ts tests/unit/api-gate.test.ts tests/edge/api-gate.test.ts tests/unit/email-message.test.ts tests/unit/email-deliver.test.ts tests/unit/graphql-schema.test.ts tests/unit/mongo-options.test.ts tests/unit/cache-keys.test.ts tests/unit/cache-aside.test.ts tests/unit/cache-bounds.test.ts tests/unit/cache-metrics.test.ts tests/unit/redis-timeout.test.ts tests/unit/mongo-migration.test.ts tests/unit/mongo-target-verification.test.ts tests/unit/mongo-schema.test.ts tests/unit/mongo-webhook-events.test.ts tests/unit/contract-operations.test.ts tests/unit/mongo-pagination.test.ts tests/unit/r2-copy.test.ts tests/unit/latency.test.ts tests/unit/integration-props.test.ts tests/unit/project-slug.test.ts tests/unit/infra-names.test.ts tests/unit/sentry-cli-fallback.test.ts tests/unit/stryker-config.test.ts tests/unit/check-build-size-env.test.ts tests/unit/playwright-dist-dir.test.ts tests/unit/pnpm-store-layout.test.ts tests/unit/typescript-inputs.test.ts tests/unit/overview-projection.test.ts tests/unit/public-pages.test.ts tests/unit/public-social-links.test.ts tests/unit/auth-intent.test.ts tests/unit/auth-recent.test.ts tests/unit/auth-cookie-options.test.ts tests/unit/auth-oauth.test.ts tests/unit/auth-oauth-tab.test.ts tests/unit/auth-email-template.test.ts tests/unit/staff-access.test.ts tests/unit/security-headers.test.ts tests/unit/product-icon.test.ts tests/unit/production-readiness.test.ts tests/unit/local-qualification.test.ts tests/unit/health-probe.test.ts tests/unit/health-response.test.ts tests/unit/env-contract.test.ts tests/unit/client-api.test.ts tests/edge/http-compress.test.ts tests/edge/http-limits.test.ts tests/edge/http-client-ip.test.ts tests/edge/http-respond.test.ts tests/edge/email-message.test.ts tests/edge/email-deliver.test.ts tests/edge/graphql-schema.test.ts tests/edge/integration-props.test.ts tests/edge/project-slug.test.ts tests/unit/contracts-domain.test.ts tests/edge/contracts-domain.test.ts tests/unit/contracts-product.test.ts tests/unit/settings-name-draft.test.ts tests/unit/library-views.test.ts tests/unit/review-document.test.ts tests/unit/product-release.test.ts tests/unit/sla-paragraph.test.ts tests/unit/sla-cities.test.ts tests/unit/sla-scope.test.ts tests/unit/sla-probes.test.ts tests/unit/sla-engine.test.ts tests/unit/sla-submission.test.ts tests/unit/sla-draft-input.test.ts tests/unit/sla-pdf-preview.test.ts tests/unit/sla-intake-flow.test.ts tests/unit/sla-availability.test.ts tests/unit/prototype-contract.test.ts tests/unit/billing-terms.test.ts tests/unit/billing-stripe.test.ts tests/unit/billing-subscriptions.test.ts tests/unit/razorpay.test.ts tests/unit/billing-webhooks.test.ts tests/edge/contracts-product.test.ts tests/unit/mongo-group-b.test.ts && vitest run",
+    "test:mongo:group-b": "node scripts/require-node-runtime.mjs && NITISARA_RUN_GROUP_B=1 tsx --test tests/unit/mongo-group-b.test.ts",
     "test:e2e": "playwright test && playwright test --config tests/visual/playwright.config.ts",
     "test:visual": "playwright test --config tests/visual/playwright.config.ts",
     "test:load": "vitest run tests/load",
@@ -16,15 +24,36 @@
     "check": "bash scripts/final-check.sh",
     "infra:check": "tsx scripts/check-infra.ts",
     "infra:check:live": "tsx scripts/check-infra.ts --live",
+    "infra:check:staging": "node scripts/require-node-runtime.mjs && tsx scripts/check-infra.ts --live-staging",
     "infra:names:sync": "tsx scripts/sync-infra-names.ts",
     "infra:names:sync:preflight": "tsx scripts/sync-infra-names.ts --preflight",
     "infra:names:sync:prepare-target": "tsx scripts/sync-infra-names.ts --prepare-target --maintenance-confirmed",
     "infra:names:sync:apply": "tsx scripts/sync-infra-names.ts --apply --target-reviewed --maintenance-confirmed",
     "infra:names:sync:migrate": "tsx scripts/sync-infra-names.ts --apply --target-reviewed --maintenance-confirmed",
-    "mongo:seed-content": "tsx scripts/seed-product-content.ts"
+    "mongo:migrate": "tsx scripts/migrate-mongo.ts",
+    "mongo:seed-content": "tsx scripts/seed-product-content.ts",
+    "staging:init": "tsx scripts/staging-config.ts init",
+    "staging:check": "node scripts/require-node-runtime.mjs && tsx scripts/staging-config.ts check",
+    "staging:db-start": "bash scripts/staging.sh db-start",
+    "staging:start": "bash scripts/staging.sh start",
+    "staging:qualify": "bash scripts/staging.sh qualify",
+    "staging:backup": "bash scripts/staging.sh backup",
+    "staging:restore-check": "bash scripts/staging.sh restore-check",
+    "staging:status": "bash scripts/staging.sh status",
+    "staging:stop": "bash scripts/staging.sh stop",
+    "local:qualification": "bash scripts/local-qualification.sh",
+    "prebuild": "node scripts/require-node-runtime.mjs",
+    "pretest": "node scripts/require-node-runtime.mjs",
+    "pretest:e2e": "node scripts/require-node-runtime.mjs",
+    "pretest:perf": "node scripts/require-node-runtime.mjs",
+    "pretypecheck": "node scripts/require-node-runtime.mjs",
+    "pretest:visual": "node scripts/require-node-runtime.mjs",
+    "pretest:load": "node scripts/require-node-runtime.mjs",
+    "pretest:stress": "node scripts/require-node-runtime.mjs",
+    "infra:check:r2:staging-write": "node scripts/require-node-runtime.mjs && tsx scripts/staging-r2-write.ts"
   },
   "engines": {
-    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    "node": "22.x"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",
@@ -60,14 +89,10 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.12"
-  },
-  "overrides": {
-    "glob": "^14.0.6",
-    "minimatch": "^11.0.8",
-    "qs": "6.16.2"
+    "vitest": "^4.1.12",
+    "yaml": "2.9.1"
   }
 }

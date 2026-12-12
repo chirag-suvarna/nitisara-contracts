@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 
-import { sentryManagementMode } from "../../src/lib/config/sentry-check";
+import { sentryManagementMode, sentrySourceMapUploadEnabled } from "../../src/lib/config/sentry-check";
 import { runSentryCli } from "../../scripts/sentry-cli";
 
 test("Sentry checks require project identity and use the API token before the CLI fallback", () => {
@@ -12,6 +12,15 @@ test("Sentry checks require project identity and use the API token before the CL
   assert.equal(sentryManagementMode(null, "example-org", "example-project"), "cli");
   assert.equal(sentryManagementMode("token-for-test", null, "example-project"), null);
   assert.equal(sentryManagementMode(null, null, "example-project"), null);
+});
+
+test("Sentry source map uploads require a configured managed build and remain optional locally", () => {
+  assert.equal(sentrySourceMapUploadEnabled("token-for-test", "example-org", "example-project", null, null), false);
+  assert.equal(sentrySourceMapUploadEnabled("token-for-test", "example-org", "example-project", "false", null), false);
+  assert.equal(sentrySourceMapUploadEnabled("token-for-test", "example-org", "example-project", null, "1"), true);
+  assert.equal(sentrySourceMapUploadEnabled("token-for-test", "example-org", "example-project", "true", null), true);
+  assert.equal(sentrySourceMapUploadEnabled(null, "example-org", "example-project", "true", null), false);
+  assert.equal(sentrySourceMapUploadEnabled("token-for-test", null, "example-project", "true", null), false);
 });
 
 test("Sentry CLI runner supports an npm-style Windows command shim", async () => {
@@ -102,13 +111,51 @@ test("Sentry CLI runner forcefully stops a child that ignores SIGTERM", async ()
   }
 });
 
+test("Sentry CLI runner uses taskkill to stop a Windows process tree", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "contractgenerate-sentry-win-tree-"));
+  const previousPath = process.env.PATH;
+  const argsFile = join(directory, "taskkill-args");
+  try {
+    const sentry = join(directory, process.platform === "win32" ? "sentry.cmd" : "sentry");
+    const taskkill = join(directory, process.platform === "win32" ? "taskkill.cmd" : "taskkill");
+    writeFileSync(join(directory, "wait.cjs"), "setInterval(() => {}, 1000);\n");
+    writeFileSync(sentry, process.platform === "win32"
+      ? "@echo off\r\nnode \"%~dp0wait.cjs\"\r\n"
+      : "#!/bin/sh\nexec node \"$(dirname \"$0\")/wait.cjs\"\n");
+    writeFileSync(taskkill, process.platform === "win32"
+      ? "@echo off\r\n>\"%SENTRY_TASKKILL_ARGS%\" echo %*\r\n"
+      : "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$SENTRY_TASKKILL_ARGS\"\n");
+    if (process.platform !== "win32") {
+      chmodSync(sentry, 0o700);
+      chmodSync(taskkill, 0o700);
+    }
+    const path = `${directory}${delimiter}${previousPath ?? ""}`;
+    process.env.PATH = path;
+    const result = await runSentryCli(
+      ["project", "view", "example-org/example-project"],
+      { ...process.env, PATH: path, SENTRY_TASKKILL_ARGS: argsFile },
+      200,
+      "win32",
+    );
+
+    assert.equal(result.error?.code, "ETIMEDOUT");
+    const taskkillArgs = await import("node:fs/promises").then(({ readFile }) => readFile(argsFile, "utf8"));
+    assert.match(taskkillArgs, /\/pid\s+\d+/u);
+    assert.match(taskkillArgs, /\/t/u);
+    assert.match(taskkillArgs, /\/f/u);
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("Sentry CLI runner caps captured output and stops a noisy child", async () => {
   const directory = mkdtempSync(join(tmpdir(), "contractgenerate-sentry-output-cap-"));
   const previousPath = process.env.PATH;
   try {
     const windows = process.platform === "win32";
     const executable = join(directory, windows ? "sentry.cmd" : "sentry");
-    writeFileSync(join(directory, "output.cjs"), 'process.stdout.write("x".repeat(1100000));\n');
     writeFileSync(executable, windows
       ? "@echo off\r\nnode \"%~dp0output.cjs\"\r\n"
       : "#!/bin/sh\nexec node \"$(dirname \"$0\")/output.cjs\"\n");
@@ -116,10 +163,35 @@ test("Sentry CLI runner caps captured output and stops a noisy child", async () 
     const path = `${directory}${delimiter}${previousPath ?? ""}`;
     process.env.PATH = path;
     const env = { ...process.env, PATH: path };
-    const result = await runSentryCli(["project", "view", "example-org/example-project"], env);
+    for (const stream of ["stdout", "stderr"] as const) {
+      writeFileSync(join(directory, "output.cjs"), `process.${stream}.write("x".repeat(1100000));\n`);
+      const result = await runSentryCli(["project", "view", "example-org/example-project"], env);
 
-    assert.equal(result.error?.code, "ENOBUFS");
-    assert.ok(Buffer.byteLength(result.stdout) <= 1_048_576);
+      assert.equal(result.error?.code, "ENOBUFS");
+      assert.ok(Buffer.byteLength(result[stream]) <= 1_048_576);
+    }
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Sentry CLI runner returns spawn errors without exposing command environment", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "contractgenerate-sentry-spawn-error-"));
+  const previousPath = process.env.PATH;
+  try {
+    process.env.PATH = directory;
+    const result = await runSentryCli(
+      ["project", "view", "example-org/example-project"],
+      { ...process.env, PATH: directory },
+      500,
+    );
+
+    assert.equal(result.error?.code, "ENOENT");
+    assert.equal(result.status, null);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
   } finally {
     if (previousPath === undefined) delete process.env.PATH;
     else process.env.PATH = previousPath;

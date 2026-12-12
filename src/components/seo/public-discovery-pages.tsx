@@ -73,7 +73,9 @@ export async function PublicHowItWorksPage() {
           <p className={siteStyles.lede}>Read the source wording, provide the terms you know, and review a clearly labeled result. Production drafting follows legal sign-off.</p>
         </div>
       </section>
-      <ProductShowcase items={items} riskReviewAvailable={content.riskReviewAvailable} />
+      {content.ok
+        ? <ProductShowcase items={items} riskReviewAvailable={content.riskReviewAvailable} />
+        : <p role="status">The contract preview is temporarily unavailable because the active product release could not be loaded.</p>}
       <section className={siteStyles.section} aria-labelledby="workflow-title">
         <div className={siteStyles.sectionHead}><div><p className={siteStyles.eyebrow}>The process</p><h2 id="workflow-title">Each step keeps your terms visible.</h2></div></div>
         <div className={storyStyles.method}>
@@ -119,19 +121,21 @@ export async function PublicPricingPage() {
         </div>
       </section>
       {!content.ok ? <p role="status">Plan pricing is temporarily unavailable while the product catalogue is unavailable.</p> : null}
-      <section className={siteStyles.section} aria-label="Available plans">
-        <div className={storyStyles.plans}>
-          {plans.map(({ plan, amount, cadence, href, label, featured }) => (
-            <article key={plan.key} data-featured={featured}>
-              <h2>{plan.name}</h2>
-              <p>{plan.desc}</p>
-              <p className={storyStyles.price}><strong>{amount}</strong> <span>{cadence}</span></p>
-              <ul>{plan.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
-              <Link href={href}>{label}</Link>
-            </article>
-          ))}
-        </div>
-      </section>
+      {content.ok ? (
+        <section className={siteStyles.section} aria-label="Available plans">
+          <div className={storyStyles.plans}>
+            {plans.map(({ plan, amount, cadence, href, label, featured }) => (
+              <article key={plan.key} data-featured={featured}>
+                <h2>{plan.name}</h2>
+                <p>{plan.desc}</p>
+                <p className={storyStyles.price}><strong>{amount}</strong> <span>{cadence}</span></p>
+                <ul>{plan.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
+                <Link href={href}>{label}</Link>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <JsonLd value={{
         "@context": "https://schema.org",
         "@type": "WebPage",

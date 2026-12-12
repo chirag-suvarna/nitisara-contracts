@@ -99,7 +99,7 @@ sha256:
   risks/RL2-39.yaml: a03d150472ac6aefe109c748df257714bc0fbafa6996ff5e6c7005dc84d98a6b
   risks/RL2-40.yaml: a664a9a9c0493e98f3d9b8275b628e0cd0195bfeadb5dd23a02425be2fd161e3
   sla/clauses.yaml: dc43d6ba9c49f1acd545d902b838666fcac421bd115bbabe14d3d6e75f7d15a5
-  sla/placeholders.yaml: c5ed19f154bd953ae22a1bd8898921cc8b6c1342c793f3f0a342087a5772b949
+  sla/placeholders.yaml: eeb3a234da2c05195983cab4af6b26b0d29facb1c93c3e876700c7eaf04ab502
   values.yaml: c966921c70c9087f14b8a7b2d12c189a03eeaa3b3e8bdee6cf0de62b7565ee75
   sla/template.md: f1cfcdfa3ac38e0285d29af7f67be7a4f4045aa96fae72c3f3a8e783fa15f69e
 signed_off_by: null

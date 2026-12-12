@@ -10,7 +10,7 @@ import {
   rateLimitPrefix,
 } from "../../src/lib/config/slug";
 import { cronMonitor } from "../../src/lib/cron/monitor";
-import { runGraphql, SERVICE_VERSION } from "../../src/lib/graphql/schema";
+import { prepareGraphql, runGraphql, SERVICE_VERSION } from "../../src/lib/graphql/schema";
 
 test("an empty slug is the code default", () => {
   assert.equal(projectSlug(null), DEFAULT_PROJECT_SLUG);
@@ -39,7 +39,9 @@ test("a custom slug drives the prefix, monitor, plan, and graphql name", async (
   assert.equal(monitor.timezone, "UTC");
   assert.equal(integrationPlan({ PROJECT_SLUG: slug }).slug, slug);
 
-  const result = await runGraphql("{ service { name version } }", undefined, slug);
+  const prepared = prepareGraphql({ query: "{ service { name version } }" });
+  assert.ok(prepared);
+  const result = await runGraphql(prepared, slug);
   assert.equal(result.errors, undefined);
   const data = result.data as { service: { name: string; version: string } } | null;
   assert.equal(data?.service.name, slug);

@@ -1,7 +1,8 @@
 import "server-only";
 
 import { turnstileSecret } from "@/lib/config/server-props";
-import { turnstileAction, turnstileHostname, turnstileRemoteIp } from "@/lib/config/public-props";
+import { turnstileAction, turnstileHostname } from "@/lib/config/public-props";
+import { siteverifyRequestBody } from "./turnstile-request";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -17,7 +18,6 @@ type SiteverifyPayload = {
 
 export async function verifyTurnstileToken(input: {
   token: unknown;
-  remoteIp?: string;
   action?: unknown;
 }): Promise<TurnstileDecision> {
   if (typeof input.token !== "string" || input.token.length < 1 || input.token.length > 2048) {
@@ -35,20 +35,12 @@ export async function verifyTurnstileToken(input: {
     return { ok: false, status: 400 };
   }
 
-  const body = new URLSearchParams({
-    secret,
-    response: input.token,
-  });
-  if (input.remoteIp && turnstileRemoteIp(input.remoteIp)) {
-    body.set("remoteip", input.remoteIp);
-  }
-
   let payload: SiteverifyPayload;
   try {
     const response = await fetch(SITEVERIFY_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
+      body: siteverifyRequestBody(secret, input.token),
       signal: AbortSignal.timeout(10_000),
       cache: "no-store",
     });

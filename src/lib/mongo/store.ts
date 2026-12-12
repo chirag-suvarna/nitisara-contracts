@@ -1,30 +1,64 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { type ClientSession, type Db, type Document } from "mongodb";
 
 import { applyPrepaidGrant, nextPrepaidGrantAt, prepaidAccessAt } from "@/lib/billing/prepaid-access";
 import { FIRST_PURCHASE_PROMO, prepaidPromoPrice } from "@/lib/billing/promo";
 import type { PaymentReversal, ReversalReason } from "@/lib/billing/reversal";
-import { SUBSCRIPTION_STATES } from "@/lib/billing/subscription-terms";
 import { activePlan, ADMIN_GRANT, checkoutPrice, prepaidEnd, SANDBOX_TERM, type PaymentReceipt } from "@/lib/billing/terms";
-import { BILLING_PROVIDERS, type BillingCurrency, type BillingProvider, type BillingRedirect } from "@/lib/billing/types";
+import { type BillingCurrency, type BillingProvider, type BillingRedirect } from "@/lib/billing/types";
 import { mongoTarget } from "@/lib/config/server-props";
 import { activityStatus } from "@/lib/contracts/access";
 import { checkoutPlanKey, type CheckoutCycle } from "@/lib/contracts/checkout";
 import { generationGate, serverToday } from "@/lib/contracts/flows";
-import { LIMITS, mongoSafeCustom, readTemplateContent } from "@/lib/contracts/input";
-import { overviewReport, type AdminOverviewData, type OverviewTemplate, type OverviewUser } from "@/lib/contracts/overview";
+import { mongoSafeCustom, readTemplateContent } from "@/lib/contracts/input";
+import { type AdminOverviewData, type OverviewTemplate, type OverviewUser } from "@/lib/contracts/overview";
+import { addOverviewUser, createOverviewAccumulator, finishOverviewAccumulator } from "@/lib/contracts/overview-stream";
 import { mergePlans, planByKey } from "@/lib/contracts/plans";
 import { mergePromos } from "@/lib/contracts/promos";
+import { catalogFixtureSource, type CatalogFixtureSource } from "@/lib/contracts/catalog-fixtures";
 import { parseProductRelease, readActiveProductReleasePointer, type ProductRelease } from "@/lib/contracts/product-release";
 import { developmentProductRelease } from "@/lib/contracts/product-release-source";
-import { sessionViewer, type PublicContract, type PublicTemplate, type Viewer } from "@/lib/contracts/records";
+import { sessionViewer, type ContractListItem, type PublicContract, type PublicTemplate, type Viewer } from "@/lib/contracts/records";
 import { blankReview, ownerReview } from "@/lib/contracts/review";
 import { bootstrapStaffEmailList, readStaffAccessUpdate, readStaffEmailList, staffAccessUpdateError, type StaffAccessLists, type StaffAccessUpdate } from "@/lib/contracts/staff-access";
-import { CLAUSE_FIELD_TYPES, type AccountState, type DocOptions, type Plan, type Promo, type ReviewState, type Section, type TemplateContent } from "@/lib/contracts/types";
+import { type AccountState, type DocOptions, type Plan, type Promo, type ReviewState, type Section, type TemplateContent } from "@/lib/contracts/types";
 
 import { getMongoDb } from "./client";
+import { OVERVIEW_PROFILE_PROJECTION, overviewContractCountPipeline } from "./overview-projection";
+import { CONTRACT_LIST_PROJECTION, contractListItemFromRow } from "./contract-list";
+import { mongoSchemaVersionIsCurrent } from "./schema";
+import { MONGO_API_QUERY_MAX_TIME_MS, MONGO_OVERVIEW_QUERY_MAX_TIME_MS } from "./options";
+import { invalidatePublicProductContentCache } from "@/lib/upstash/app-cache";
+import {
+  claimProviderWebhookEvent as claimProviderWebhookEventIn,
+  completeProviderWebhookEvent as completeProviderWebhookEventIn,
+  failProviderWebhookEvent as failProviderWebhookEventIn,
+} from "./webhook-events";
+import {
+  classifyContractTransactionFailure,
+  claimContractOperation as claimContractOperationIn,
+  readContractOperation as readContractOperationIn,
+  recoverStaleContractOperations,
+  releaseContractOperation as releaseContractOperationIn,
+  transitionContractOperation as transitionContractOperationIn,
+  CONTRACT_OPERATION_RETENTION_MS,
+  type ContractOperation,
+  type ContractOperationClaim,
+  type ContractOperationState,
+} from "./contract-operations";
+import {
+  advisorContractsScope,
+  adminUsersScope,
+  encodePageCursor,
+  ownerContractsScope,
+  ownerPaymentsScope,
+  ownerTemplatesScope,
+  pageInfo,
+  type PageRequest,
+} from "./pagination";
 import { recomputeRecurringAccess } from "./subscription-store";
 
 type Row = { _id: string } & Document;
@@ -33,12 +67,7 @@ function rows(db: Db, name: string) {
   return db.collection<Row>(name);
 }
 
-const PROFILE_CAP = 2000;
-const LIST_CAP = 200;
-
 type StoreDown = { ok: false; error: "store_unavailable" };
-
-let ready: Promise<void> | undefined;
 
 function building(): boolean {
   return process.env.NEXT_PHASE === "phase-production-build";
@@ -203,364 +232,30 @@ function toContract(doc: Record<string, unknown>, advisor = false): PublicContra
   };
 }
 
-const stringField = { bsonType: "string" };
-const numberField = { bsonType: ["int", "long", "double"] };
-const sectionSchema = {
-  bsonType: "object",
-  required: ["h", "p"],
-  additionalProperties: false,
-  properties: { h: { bsonType: "string", maxLength: 4000 }, p: { bsonType: "string", maxLength: 4000 } },
-};
-
-const profileSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "email", "first", "last", "phone", "dob", "plan", "acct", "memberSince", "lastActive", "subState", "paidThrough", "prevPlan"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 80 },
-    email: { bsonType: "string", maxLength: 320 },
-    first: { bsonType: "string", maxLength: 500 },
-    last: { bsonType: "string", maxLength: 500 },
-    phone: { bsonType: "string", maxLength: 32 },
-    dob: { bsonType: "string", maxLength: 32 },
-    plan: { bsonType: "string", maxLength: 40 },
-    acct: { enum: ["active", "suspended", "blocked"] },
-    memberSince: stringField,
-    lastActive: stringField,
-    subState: { bsonType: "string", maxLength: 40 },
-    paidThrough: { bsonType: "string", maxLength: 40 },
-    prevPlan: { bsonType: "string", maxLength: 40 },
-    billingLastGrantAt: stringField,
-    contractWriteId: { bsonType: "string", maxLength: 80 },
-    billingWriteId: stringField,
-    adminPlanChangedBy: { bsonType: "string", maxLength: 80 },
-    adminPlanChangedAt: stringField,
-  },
-};
-
-const contractSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "userId", "title", "templateId", "templateName", "createdAt", "pa", "pb", "date", "term", "amount", "city", "extra", "notes", "opts", "custom", "sections", "review", "fileStored"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 80 },
-    userId: { bsonType: "string", maxLength: 80 },
-    title: { bsonType: "string", maxLength: 500 },
-    templateId: { bsonType: "string", maxLength: 80 },
-    templateName: { bsonType: "string", maxLength: 500 },
-    createdAt: stringField,
-    pa: { bsonType: "string", maxLength: 500 },
-    pb: { bsonType: "string", maxLength: 500 },
-    date: { bsonType: "string", maxLength: 32 },
-    term: { bsonType: "string", maxLength: 500 },
-    amount: { bsonType: "string", maxLength: 500 },
-    city: { bsonType: "string", maxLength: 500 },
-    extra: { bsonType: "string", maxLength: 500 },
-    notes: { bsonType: "string", maxLength: 4000 },
-    opts: {
-      bsonType: "object",
-      required: ["conf", "term", "disp"],
-      additionalProperties: false,
-      properties: { conf: { bsonType: "bool" }, term: { bsonType: "bool" }, disp: { bsonType: "bool" } },
-    },
-    custom: { bsonType: "object", additionalProperties: { bsonType: "string" } },
-    sections: { bsonType: "array", maxItems: LIMITS.contractSections, items: sectionSchema },
-    review: {
-      bsonType: "object",
-      required: ["status", "requestedAt", "reviewedAt", "draft", "reviewed", "note"],
-      additionalProperties: false,
-      properties: {
-        status: { enum: ["none", "pending", "reviewed"] },
-        requestedAt: stringField,
-        reviewedAt: stringField,
-        draft: { bsonType: "array", maxItems: LIMITS.contractSections, items: sectionSchema },
-        reviewed: { bsonType: "array", maxItems: LIMITS.contractSections, items: sectionSchema },
-        note: { bsonType: "string", maxLength: 4000 },
-        draftDocument: { bsonType: "string", maxLength: 60000 },
-        publishedDocument: { bsonType: "string", maxLength: 60000 },
-        publishedNote: { bsonType: "string", maxLength: 4000 },
-        publishedTitle: { bsonType: "string", maxLength: 500 },
-        publishedAt: stringField,
-        sender: {
-          bsonType: "object", required: ["first", "last", "email", "phone"], additionalProperties: false,
-          properties: { first: stringField, last: stringField, email: stringField, phone: stringField },
-        },
-      },
-    },
-    fileStored: { bsonType: "bool" },
-    fileKey: { bsonType: "string", maxLength: 180 },
-    reviewRevision: { bsonType: "string", maxLength: LIMITS.id },
-  },
-};
-
-const planSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "name", "price", "period", "limit", "desc", "tag", "tagColor", "features", "builtin"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 40 },
-    name: { bsonType: "string", maxLength: 500 },
-    price: numberField,
-    period: { bsonType: "string", maxLength: 40 },
-    limit: { bsonType: "string", maxLength: 500 },
-    desc: { bsonType: "string", maxLength: 4000 },
-    tag: { bsonType: "string", maxLength: 80 },
-    tagColor: { bsonType: "string", maxLength: 20 },
-    features: { bsonType: "array", maxItems: 24, items: { bsonType: "string", maxLength: 500 } },
-    builtin: { bsonType: "bool" },
-  },
-};
-
-const promoSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "type", "value", "desc", "active", "uses", "startsAt", "expiresAt", "scope", "scopePlans", "maxUses"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 40 },
-    type: { enum: ["percent", "flat"] },
-    value: numberField,
-    desc: { bsonType: "string", maxLength: 4000 },
-    active: { bsonType: "bool" },
-    uses: numberField,
-    startsAt: { bsonType: "string", maxLength: 32 },
-    expiresAt: { bsonType: "string", maxLength: 32 },
-    scope: { bsonType: "string", maxLength: 20 },
-    scopePlans: { bsonType: "array", maxItems: 20, items: { bsonType: "string", maxLength: 80 } },
-    maxUses: numberField,
-    billingWriteId: stringField,
-  },
-};
-
-const templateSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "userId", "name", "intro", "clauses", "createdAt"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 80 },
-    userId: { bsonType: "string", maxLength: 80 },
-    name: { bsonType: "string", maxLength: 500 },
-    intro: { bsonType: "string", maxLength: 4000 },
-    clauses: { bsonType: "array", maxItems: 80, items: { bsonType: "string", maxLength: 4000 } },
-    fields: {
-      bsonType: "array",
-      maxItems: LIMITS.custom,
-      items: {
-        bsonType: "object",
-        required: ["id", "text", "para", "start", "end", "question", "type"],
-        additionalProperties: false,
-        properties: {
-          id: { bsonType: "string", maxLength: LIMITS.id },
-          text: { bsonType: "string", maxLength: LIMITS.name },
-          question: { bsonType: "string", maxLength: LIMITS.name },
-          placeholder: { bsonType: "string", maxLength: LIMITS.name },
-          para: { bsonType: "int", minimum: 0, maximum: LIMITS.sections },
-          start: { bsonType: "int", minimum: 0, maximum: LIMITS.notes },
-          end: { bsonType: "int", minimum: 1, maximum: LIMITS.notes },
-          type: { enum: Object.keys(CLAUSE_FIELD_TYPES) },
-          required: { bsonType: "bool" },
-          options: { bsonType: "array", maxItems: 20, items: { bsonType: "string", maxLength: LIMITS.name } },
-        },
-      },
-    },
-    settings: {
-      bsonType: "object",
-      required: ["cat", "pa", "pb", "amt", "extra"],
-      additionalProperties: false,
-      properties: Object.fromEntries(
-        ["cat", "pa", "pb", "amt", "extra"].map((key) => [key, { bsonType: "string", maxLength: LIMITS.name }]),
-      ),
-    },
-    createdAt: stringField,
-  },
-};
-
-const checkoutSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "userId", "provider", "cycle", "currency", "amountMinor", "createdAt", "status"],
-  additionalProperties: false,
-  properties: {
-    _id: stringField,
-    userId: stringField,
-    provider: { enum: [...BILLING_PROVIDERS] },
-    cycle: { enum: ["monthly", "annual"] },
-    currency: { enum: ["INR", "USD"] },
-    amountMinor: { bsonType: ["int", "long"], minimum: 1 },
-    createdAt: stringField,
-    status: { enum: ["starting", "pending", "paid", "closed"] },
-    reference: stringField,
-    url: stringField,
-    promoCode: { bsonType: "string", maxLength: 40 },
-    reviewAfter: stringField,
-    captureUntil: stringField,
-    captureAttempted: { bsonType: "bool" },
-    receipt: stringField,
-    paidAt: stringField,
-    paidThrough: stringField,
-    grantAt: stringField,
-    reversedAt: stringField,
-    reversalReason: { enum: ["refund", "dispute", "reversal"] },
-    subscriptionId: stringField,
-  },
-};
-
-const subscriptionSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "userId", "provider", "cycle", "currency", "amountMinor", "planId", "createdAt", "status", "current"],
-  additionalProperties: false,
-  properties: {
-    _id: stringField,
-    userId: stringField,
-    provider: { enum: [...BILLING_PROVIDERS] },
-    cycle: { enum: ["monthly", "annual"] },
-    currency: { enum: ["INR", "USD"] },
-    amountMinor: { bsonType: ["int", "long"], minimum: 1 },
-    planId: stringField,
-    createdAt: stringField,
-    current: { bsonType: "bool" },
-    status: { enum: [...SUBSCRIPTION_STATES] },
-    lease: stringField,
-    leaseUntil: stringField,
-    reference: stringField,
-    url: stringField,
-    subscription: stringField,
-    paidThrough: stringField,
-  },
-};
-
-const paymentStateSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "revision"],
-  additionalProperties: false,
-  properties: {
-    _id: stringField,
-    revision: { bsonType: ["int", "long"], minimum: 1 },
-    reversal: {
-      bsonType: "object",
-      required: ["reason", "amountMinor", "currency", "at"],
-      additionalProperties: false,
-      properties: {
-        reason: { enum: ["refund", "dispute", "reversal"] },
-        amountMinor: { bsonType: ["int", "long"], minimum: 1 },
-        currency: { enum: ["INR", "USD"] },
-        at: stringField,
-      },
-    },
-  },
-};
-
-const productReleaseSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "sourceDigest", "packVersion", "status", "signedOffBy", "sourceFiles", "catalog", "plans", "promos", "slaRulePack", "slaDraftTemplate"],
-  additionalProperties: false,
-  properties: {
-    _id: { bsonType: "string", maxLength: 96 },
-    sourceDigest: { bsonType: "string", pattern: "^[a-f0-9]{64}$" },
-    packVersion: { bsonType: "string", maxLength: 40 },
-    status: { enum: ["draft", "signed_off"] },
-    signedOffBy: { bsonType: ["string", "null"], maxLength: 160 },
-    sourceFiles: { bsonType: "object", additionalProperties: { bsonType: "string", pattern: "^[a-f0-9]{64}$" } },
-    catalog: { bsonType: "array", minItems: 1, maxItems: 1, items: { bsonType: "object" } },
-    plans: { bsonType: "array", minItems: 3, maxItems: 20, items: { bsonType: "object" } },
-    promos: { bsonType: "array", maxItems: 200, items: { bsonType: "object" } },
-    slaRulePack: { bsonType: "object" },
-    slaDraftTemplate: { bsonType: "string", minLength: 100, maxLength: 100000 },
-  },
-};
-
-const productSettingsSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "releaseId", "sourceDigest"],
-  additionalProperties: false,
-  properties: {
-    _id: { enum: ["active-product-release"] },
-    releaseId: { bsonType: "string", maxLength: 96 },
-    sourceDigest: { bsonType: "string", pattern: "^[a-f0-9]{64}$" },
-  },
-};
-
-const staffAccessSchema: Document = {
-  bsonType: "object",
-  required: ["_id", "admins", "lawyers", "revision", "updatedAt", "updatedBy"],
-  additionalProperties: false,
-  properties: {
-    _id: { enum: ["staff-access"] },
-    admins: { bsonType: "array", maxItems: 100, uniqueItems: true, items: { bsonType: "string", maxLength: 254, pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" } },
-    lawyers: { bsonType: "array", maxItems: 100, uniqueItems: true, items: { bsonType: "string", maxLength: 254, pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" } },
-    revision: { bsonType: "string", pattern: "^[0-9a-fA-F-]{36}$" },
-    updatedAt: { bsonType: "string", maxLength: 40 },
-    updatedBy: { bsonType: "string", maxLength: 80 },
-  },
-};
-
-async function ensureCollection(db: Db, name: string, schema: Document): Promise<void> {
-  try {
-    await db.createCollection(name, {
-      validator: { $jsonSchema: schema },
-      validationLevel: "strict",
-      validationAction: "error",
-    });
-  } catch (error) {
-    if (mongoCode(error) !== 48) throw error;
-    await db.command({
-      collMod: name,
-      validator: { $jsonSchema: schema },
-      validationLevel: "strict",
-      validationAction: "error",
-    });
-  }
-}
-
-async function applySchema(db: Db): Promise<void> {
-  await ensureCollection(db, "profiles", profileSchema);
-  await ensureCollection(db, "accountDeletions", {
-    bsonType: "object", required: ["_id", "queued", "requestedAt"], additionalProperties: false,
-    properties: { _id: { bsonType: "string", maxLength: 80 }, queued: { bsonType: "bool" }, requestedAt: { bsonType: "date" } },
-  });
-  await rows(db, "accountDeletions").createIndex({ queued: 1, requestedAt: 1 }, { name: "account_deletion_queue" });
-  await ensureCollection(db, "contracts", contractSchema);
-  await ensureCollection(db, "plans", planSchema);
-  await ensureCollection(db, "promos", promoSchema);
-  await ensureCollection(db, "templates", templateSchema);
-  await ensureCollection(db, "billingCheckouts", checkoutSchema);
-  await ensureCollection(db, "billingSubscriptions", subscriptionSchema);
-  await ensureCollection(db, "billingPaymentStates", paymentStateSchema);
-  await ensureCollection(db, "productReleases", productReleaseSchema);
-  await ensureCollection(db, "productSettings", productSettingsSchema);
-  await ensureCollection(db, "staffAccess", staffAccessSchema);
-  await rows(db, "profiles").createIndex({ email: 1 }, { name: "profiles_email" });
-  await rows(db, "contracts").createIndex({ userId: 1, createdAt: -1 }, { name: "contracts_user_created" });
-  await rows(db, "contracts").createIndex({ "review.requestedAt": -1 }, { name: "contracts_review_requested" });
-  await rows(db, "templates").createIndex({ userId: 1 }, { name: "templates_user" });
-  await rows(db, "billingCheckouts").createIndex({ provider: 1, receipt: 1 }, {
-    name: "billing_receipt", unique: true, partialFilterExpression: { receipt: { $exists: true } },
-  });
-  await rows(db, "billingCheckouts").createIndex({ provider: 1, reference: 1 }, {
-    name: "billing_reference", unique: true, partialFilterExpression: { reference: { $exists: true } },
-  });
-  await rows(db, "billingCheckouts").createIndex({ userId: 1, status: 1, createdAt: -1, _id: -1 }, { name: "billing_history" });
-  await rows(db, "billingCheckouts").createIndex({ userId: 1, subscriptionId: 1, paidThrough: -1 }, { name: "billing_subscription_receipts" });
-  await rows(db, "billingSubscriptions").createIndex({ userId: 1, current: 1 }, {
-    name: "billing_current_subscription", unique: true, partialFilterExpression: { current: true },
-  });
-  await rows(db, "billingSubscriptions").createIndex({ provider: 1, subscription: 1 }, {
-    name: "billing_provider_subscription", unique: true, partialFilterExpression: { subscription: { $exists: true } },
-  });
-  await rows(db, "billingCheckouts").createIndex({ userId: 1, status: 1, grantAt: 1, paidThrough: 1 }, { name: "billing_grants" });
-  await rows(db, "billingCheckouts").createIndex({ promoCode: 1, status: 1 }, { name: "billing_promo_reservations" });
-  await rows(db, "billingCheckouts").createIndex({ reviewAfter: 1 }, { name: "billing_checkout_review" });
-}
-
-async function ensureSchema(db: Db): Promise<void> {
-  if (!ready) {
-    ready = applySchema(db).catch((error: unknown) => {
-      ready = undefined;
-      throw error;
-    });
-  }
-  await ready;
-}
 
 let storeRefusedUntil = 0;
+let schemaCheckTarget = "";
+let schemaCheck: Promise<boolean> | null = null;
+
+async function hasCurrentSchema(db: Db, targetKey: string): Promise<boolean> {
+  if (schemaCheckTarget === targetKey && schemaCheck) return schemaCheck;
+  schemaCheckTarget = targetKey;
+  const check = db.collection<{ _id: number }>("schemaMigrations").findOne({}, { sort: { _id: -1 } })
+    .then((row) => mongoSchemaVersionIsCurrent(row?._id));
+  schemaCheck = check.catch((error: unknown) => {
+    if (schemaCheck === check || schemaCheckTarget === targetKey) {
+      schemaCheckTarget = "";
+      schemaCheck = null;
+    }
+    throw error;
+  });
+  const current = await schemaCheck;
+  if (!current && schemaCheckTarget === targetKey) {
+    schemaCheckTarget = "";
+    schemaCheck = null;
+  }
+  return current;
+}
 
 export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T | StoreDown> {
   if (building()) return { ok: false, error: "store_unavailable" };
@@ -572,7 +267,8 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T | Store
   try {
     const db = await getMongoDb();
     if (!db) return { ok: false, error: "store_unavailable" };
-    await ensureSchema(db);
+    const targetKey = createHash("sha256").update(target.uri).update("\0").update(target.database).digest("hex");
+    if (!await hasCurrentSchema(db, targetKey)) return { ok: false, error: "store_unavailable" };
     storeRefusedUntil = 0;
     return await work(db);
   } catch (error) {
@@ -584,6 +280,50 @@ export async function withDb<T>(work: (db: Db) => Promise<T>): Promise<T | Store
     Sentry.captureException(new Error("store_unavailable"));
     return { ok: false, error: "store_unavailable" };
   }
+}
+
+export async function readContractOperationForUser(userId: string, keyHash: string): Promise<ContractOperation | null | StoreDown> {
+  return withDb((db) => readContractOperationIn(db, userId, keyHash));
+}
+
+export async function claimContractOperationForUser(
+  userId: string,
+  keyHash: string,
+  requestDigest: string,
+  now: Date,
+): Promise<ContractOperationClaim | StoreDown> {
+  return withDb((db) => claimContractOperationIn(db, userId, keyHash, requestDigest, now));
+}
+
+export async function transitionContractOperationForUser(input: {
+  id: string;
+  userId: string;
+  leaseId: string;
+  from: ContractOperationState;
+  to: ContractOperationState;
+  now: Date;
+  fileKey?: string;
+  clearFileKey?: boolean;
+  error?: string;
+}): Promise<{ ok: true; updated: boolean } | StoreDown> {
+  return withDb(async (db) => ({ ok: true as const, updated: await transitionContractOperationIn(db, input) }));
+}
+
+export async function releaseContractOperationForUser(input: {
+  id: string;
+  userId: string;
+  leaseId: string;
+  state: ContractOperationState;
+  error: string;
+  now: Date;
+}): Promise<{ ok: true; updated: boolean } | StoreDown> {
+  return withDb(async (db) => ({ ok: true as const, updated: await releaseContractOperationIn(db, input) }));
+}
+
+export async function sweepContractOperations(now = new Date()): Promise<
+  { ok: true; examined: number; committed: number; failed: number; reconciliationRequired: number } | StoreDown
+> {
+  return withDb(async (db) => ({ ok: true as const, ...await recoverStaleContractOperations(db, now) }));
 }
 
 export type StaffAccess = StaffAccessLists & {
@@ -656,8 +396,12 @@ export async function saveStaffAccess(
 }
 
 export type ActiveProductReleaseResult =
-  | { ok: true; release: ProductRelease }
+  | { ok: true; release: ProductRelease; source: "database_release" | CatalogFixtureSource }
   | { ok: false; error: "store_unavailable" | "product_content_unavailable" };
+
+function currentCatalogFixtureSource(): CatalogFixtureSource | null {
+  return catalogFixtureSource(process.env, process.env.NEXT_PHASE);
+}
 
 async function readActiveProductRelease(db: Db, session?: ClientSession): Promise<ProductRelease | null> {
   const options = session ? { session } : {};
@@ -666,25 +410,28 @@ async function readActiveProductRelease(db: Db, session?: ClientSession): Promis
   if (!pointer) return null;
   const rawRelease = await rows(db, "productReleases").findOne({ _id: pointer.releaseId }, options);
   const release = parseProductRelease(rawRelease);
-  if (!release || release.sourceDigest !== pointer.sourceDigest) return null;
+  if (!release || release.status !== "signed_off" || release.sourceDigest !== pointer.sourceDigest) return null;
   return release;
 }
 
 async function activeProductRelease(db: Db, session?: ClientSession): Promise<ProductRelease | null> {
   const release = await readActiveProductRelease(db, session);
-  return release ?? (process.env.NODE_ENV === "production" ? null : developmentProductRelease());
+  return release ?? (currentCatalogFixtureSource() ? developmentProductRelease() : null);
 }
 
 /** Production UI and risk decisions are served from the active, digest-checked MongoDB release. */
 export async function loadActiveProductRelease(): Promise<ActiveProductReleaseResult> {
-  if (building()) return { ok: true, release: developmentProductRelease() };
+  const fixtureSource = currentCatalogFixtureSource();
+  if (fixtureSource === "build_fixture") return { ok: true, release: developmentProductRelease(), source: fixtureSource };
   const result = await withDb(async (db) => {
-    const release = await activeProductRelease(db);
-    return release ? { ok: true as const, release } : { ok: false as const, error: "product_content_unavailable" as const };
+    const persisted = await readActiveProductRelease(db);
+    if (persisted) return { ok: true as const, release: persisted, source: "database_release" as const };
+    if (fixtureSource) return { ok: true as const, release: developmentProductRelease(), source: fixtureSource };
+    return { ok: false as const, error: "product_content_unavailable" as const };
   });
   if (result.ok) return result;
-  if (result.error === "store_unavailable" && !storeConfigured() && process.env.NODE_ENV !== "production") {
-    return { ok: true, release: developmentProductRelease() };
+  if (result.error === "store_unavailable" && !storeConfigured() && fixtureSource) {
+    return { ok: true, release: developmentProductRelease(), source: fixtureSource };
   }
   return result;
 }
@@ -697,10 +444,10 @@ function mergedPromosForRelease(stored: readonly Promo[], release: ProductReleas
   return mergePromos(stored, release.promos);
 }
 
-async function developmentBillingCatalog() {
+async function developmentBillingCatalog(source: CatalogFixtureSource = "development_fixture") {
   const release = developmentProductRelease();
   return { ok: true as const, stored: false, release, catalog: release.catalog.map((item) => ({ ...item, clauses: item.clauses.slice() })),
-    plans: mergedPlansForRelease([], release), promos: mergedPromosForRelease([], release) };
+    plans: mergedPlansForRelease([], release), promos: mergedPromosForRelease([], release), source };
 }
 
 function viewerFromProfile(user: { id: string; email: string }, doc: Record<string, unknown>, contracts: number, now: Date): Viewer {
@@ -762,24 +509,47 @@ function publicReceipt(order: BillingOrder): PaymentReceipt {
   };
 }
 
-export function listPaymentReceipts(userId: string, before: string | null) {
+export function listPaymentReceipts(userId: string, before: string | null, page: PageRequest = { limit: 20, cursor: null }) {
   return withDb(async (db) => {
-    const pageSize = 20;
+    const pageSize = page.limit;
     const orders = db.collection<BillingOrder>("billingCheckouts");
     const owner = { userId, status: "paid" as const };
-    const cursor = before ? await orders.findOne({ ...owner, _id: before }) : null;
-    if (before && !cursor) return { ok: true as const, receipts: [], next: null };
-    const range = cursor ? { $or: [
-      { createdAt: { $lt: cursor.createdAt } },
-      { createdAt: cursor.createdAt, _id: { $lt: cursor._id } },
+    const legacyCursor = before ? await orders.findOne({ ...owner, _id: before }) : null;
+    if (before && !legacyCursor) return { ok: true as const, receipts: [], next: null,
+      pageInfo: { hasNextPage: false, nextCursor: null, limit: pageSize } };
+    const point = page.cursor ?? (legacyCursor ? { sortValue: legacyCursor.createdAt, id: legacyCursor._id } : null);
+    const range = point ? { $or: [
+      { createdAt: { $lt: point.sortValue } },
+      { createdAt: point.sortValue, _id: { $lt: point.id } },
     ] } : {};
-    const page = await orders.find({ ...owner, ...range }).sort({ createdAt: -1, _id: -1 }).limit(pageSize + 1).toArray();
-    const visible = page.slice(0, pageSize);
+    const docs = await orders.find({ ...owner, ...range }, { maxTimeMS: MONGO_API_QUERY_MAX_TIME_MS })
+      .sort({ createdAt: -1, _id: -1 }).limit(pageSize + 1).toArray();
+    const visible = docs.slice(0, pageSize);
+    const hasNextPage = docs.length > pageSize;
+    const last = visible.at(-1);
+    const next = hasNextPage ? last?._id ?? null : null;
     return {
       ok: true as const, receipts: visible.map(publicReceipt),
-      next: page.length > pageSize ? visible[pageSize - 1]._id : null,
+      next,
+      pageInfo: {
+        hasNextPage,
+        nextCursor: hasNextPage && last ? encodePageCursor({ sortValue: last.createdAt, id: last._id }, ownerPaymentsScope(userId)) : null,
+        limit: pageSize,
+      },
     };
   });
+}
+
+export function claimProviderWebhookEvent(provider: BillingProvider, eventId: string, now: Date) {
+  return withDb((db) => claimProviderWebhookEventIn(db, provider, eventId, now));
+}
+
+export function completeProviderWebhookEvent(provider: BillingProvider, eventId: string, leaseId: string, now: Date) {
+  return withDb((db) => completeProviderWebhookEventIn(db, provider, eventId, leaseId, now));
+}
+
+export function failProviderWebhookEvent(provider: BillingProvider, eventId: string, leaseId: string, reason: string) {
+  return withDb((db) => failProviderWebhookEventIn(db, provider, eventId, leaseId, reason));
 }
 
 export function readPaymentReceipt(userId: string, id: string) {
@@ -1201,30 +971,87 @@ async function storedPromos(db: Db): Promise<Promo[]> {
 }
 
 export async function loadBillingCatalog(): Promise<
-  | { ok: true; stored: boolean; reachable?: boolean; release: ProductRelease; catalog: ProductRelease["catalog"][number][]; plans: Plan[]; promos: Promo[] }
+  | { ok: true; stored: boolean; reachable?: boolean; release: ProductRelease; catalog: ProductRelease["catalog"][number][]; plans: Plan[]; promos: Promo[]; source: "database_release" | CatalogFixtureSource }
   | StoreDown
 > {
-  if (building()) return developmentBillingCatalog();
+  const fixtureSource = currentCatalogFixtureSource();
+  if (fixtureSource === "build_fixture") return developmentBillingCatalog(fixtureSource);
   const result = await withDb(async (db) => {
     const persistedRelease = await readActiveProductRelease(db);
-    const release = persistedRelease ?? (process.env.NODE_ENV === "production" ? null : developmentProductRelease());
-    if (!release) return { ok: false as const, error: "store_unavailable" as const };
+    if (persistedRelease) {
+      return {
+        ok: true as const,
+        stored: true,
+        release: persistedRelease,
+        catalog: persistedRelease.catalog.map((item) => ({ ...item, clauses: item.clauses.slice() })),
+        plans: mergedPlansForRelease(await storedPlans(db), persistedRelease),
+        promos: mergedPromosForRelease(await storedPromos(db), persistedRelease),
+        source: "database_release" as const,
+      };
+    }
+    if (!fixtureSource) return { ok: false as const, error: "store_unavailable" as const };
+    const release = developmentProductRelease();
     return {
       ok: true as const,
-      stored: persistedRelease !== null,
+      stored: false,
       release,
       catalog: release.catalog.map((item) => ({ ...item, clauses: item.clauses.slice() })),
       plans: mergedPlansForRelease(await storedPlans(db), release),
       promos: mergedPromosForRelease(await storedPromos(db), release),
+      source: fixtureSource,
     };
   });
   if (result.ok) return result;
-  if (!storeConfigured() && process.env.NODE_ENV !== "production") return developmentBillingCatalog();
-  // A configured database that refuses the connection must not blank the local catalogue.
-  // Saves stay unavailable; production never uses this seed.
-  if (storeConfigured() && process.env.NODE_ENV !== "production") {
-    const seed = await developmentBillingCatalog();
+  if (!storeConfigured() && fixtureSource) return developmentBillingCatalog(fixtureSource);
+  // Explicit local fixture mode keeps public UI scenarios deterministic when Mongo is down.
+  // The fixture source marker remains attached, and saves still require the database.
+  if (storeConfigured() && fixtureSource) {
+    const seed = await developmentBillingCatalog(fixtureSource);
     return { ...seed, reachable: false };
+  }
+  return result;
+}
+
+export async function loadPublicProductCatalog(): Promise<
+  | { ok: true; stored: boolean; reachable?: boolean; release: ProductRelease; catalog: ProductRelease["catalog"][number][]; plans: Plan[]; source: "database_release" | CatalogFixtureSource }
+  | StoreDown
+> {
+  const fixtureSource = currentCatalogFixtureSource();
+  if (fixtureSource === "build_fixture") {
+    const seed = await developmentBillingCatalog(fixtureSource);
+    return { ok: true, stored: seed.stored, release: seed.release, catalog: seed.catalog, plans: seed.plans, source: fixtureSource };
+  }
+  const result = await withDb(async (db) => {
+    const persistedRelease = await readActiveProductRelease(db);
+    if (persistedRelease) {
+      return {
+        ok: true as const,
+        stored: true,
+        release: persistedRelease,
+        catalog: persistedRelease.catalog.map((item) => ({ ...item, clauses: item.clauses.slice() })),
+        plans: mergedPlansForRelease(await storedPlans(db), persistedRelease),
+        source: "database_release" as const,
+      };
+    }
+    if (!fixtureSource) return { ok: false as const, error: "store_unavailable" as const };
+    const release = developmentProductRelease();
+    return {
+      ok: true as const,
+      stored: false,
+      release,
+      catalog: release.catalog.map((item) => ({ ...item, clauses: item.clauses.slice() })),
+      plans: mergedPlansForRelease(await storedPlans(db), release),
+      source: fixtureSource,
+    };
+  });
+  if (result.ok) return result;
+  if (!storeConfigured() && fixtureSource) {
+    const seed = await developmentBillingCatalog(fixtureSource);
+    return { ok: true, stored: seed.stored, release: seed.release, catalog: seed.catalog, plans: seed.plans, source: fixtureSource };
+  }
+  if (storeConfigured() && fixtureSource) {
+    const seed = await developmentBillingCatalog(fixtureSource);
+    return { ok: true, stored: seed.stored, reachable: false, release: seed.release, catalog: seed.catalog, plans: seed.plans, source: fixtureSource };
   }
   return result;
 }
@@ -1261,6 +1088,7 @@ export async function insertContract(
   userId: string,
   draft: ContractDraft,
   plans: readonly Plan[],
+  operation?: { id: string; leaseId: string },
 ): Promise<
   { ok: true; contract: PublicContract } | StoreDown | { ok: false; error: "profile_required" | "account_inactive" | "quota" | "invalid_document" }
 > {
@@ -1290,7 +1118,22 @@ export async function insertContract(
       ...(draft.fileKey ? { fileKey: draft.fileKey } : {}),
     };
     try {
-      return await db.client.withSession((session) => session.withTransaction(async () => {
+      const result = await db.client.withSession((session) => session.withTransaction(async () => {
+        if (operation) {
+          const existing = await rows(db, "contracts").findOne({ _id: draft.id, userId }, { session });
+          if (existing) {
+            const marked = await rows(db, "contractOperations").updateOne(
+              { _id: operation.id, userId, state: "DB_COMMIT_PENDING", leaseId: operation.leaseId },
+              {
+                $set: { state: "COMMITTED", updatedAt: new Date(), expiresAt: new Date(Date.now() + CONTRACT_OPERATION_RETENTION_MS) },
+                $unset: { leaseId: "", leaseUntil: "", lastError: "", nextAttemptAt: "" },
+              },
+              { session },
+            );
+            if (marked.matchedCount !== 1) throw new Error("contract_operation_lease_lost");
+            return { ok: true as const, contract: toContract(existing) };
+          }
+        }
         // Updating the same profile serializes this user's generation checks.
         const profile = await rows(db, "profiles").findOneAndUpdate(
           { _id: userId },
@@ -1308,14 +1151,36 @@ export async function insertContract(
           return { ok: false as const, error: gate };
         }
         await rows(db, "contracts").insertOne(document, { session });
+        if (operation) {
+          const committedAt = new Date();
+          const marked = await rows(db, "contractOperations").updateOne(
+            { _id: operation.id, userId, state: "DB_COMMIT_PENDING", leaseId: operation.leaseId },
+            {
+              $set: { state: "COMMITTED", updatedAt: committedAt, expiresAt: new Date(committedAt.getTime() + CONTRACT_OPERATION_RETENTION_MS) },
+              $unset: { leaseId: "", leaseUntil: "", lastError: "", nextAttemptAt: "" },
+            },
+            { session },
+          );
+          if (marked.matchedCount !== 1) throw new Error("contract_operation_lease_lost");
+        }
         return { ok: true as const, contract: toContract(document) };
       }, {
         readPreference: "primary",
         readConcern: { level: "snapshot" },
         writeConcern: { w: "majority" },
       }));
+      return result;
     } catch (error) {
-      if (mongoCode(error) === 121) return { ok: false as const, error: "invalid_document" as const };
+      if (mongoCode(error) === 121) {
+        return { ok: false as const, error: "invalid_document" as const };
+      }
+      if (operation) {
+        const outcome = classifyContractTransactionFailure(error);
+        await rows(db, "contractOperations").updateOne(
+          { _id: operation.id, userId, state: "DB_COMMIT_PENDING", leaseId: operation.leaseId },
+          { $set: { lastError: outcome, updatedAt: new Date() } },
+        );
+      }
       throw error;
     }
   });
@@ -1324,19 +1189,39 @@ export async function insertContract(
 const advisorQueue = { "review.requestedAt": { $gt: "" }, "review.status": { $in: ["pending", "reviewed"] } };
 type ContractScope = { userId: string } | { admin: true };
 
-export async function listContracts(scope: ContractScope): Promise<
-  { ok: true; contracts: PublicContract[]; truncated: boolean } | StoreDown
+export async function listContracts(scope: ContractScope, page: PageRequest): Promise<
+  { ok: true; contracts: ContractListItem[]; truncated: boolean; pageInfo: ReturnType<typeof pageInfo>; pendingCount?: number } | StoreDown
 > {
   return withDb(async (db) => {
     const admin = "admin" in scope;
     const filter = admin ? advisorQueue : { userId: scope.userId };
     const order = admin ? "review.requestedAt" : "createdAt";
-    const docs = await rows(db, "contracts").find(filter).sort({ [order]: -1 }).limit(LIST_CAP + 1).toArray();
-    const truncated = docs.length > LIST_CAP;
+    const range = page.cursor ? { $or: [
+      { [order]: { $lt: page.cursor.sortValue } },
+      { [order]: page.cursor.sortValue, _id: { $lt: page.cursor.id } },
+    ] } : null;
+    const query = range ? { $and: [filter, range] } : filter;
+    const docs = await rows(db, "contracts").find(query, { projection: CONTRACT_LIST_PROJECTION })
+      .sort({ [order]: -1, _id: -1 }).limit(page.limit + 1).maxTimeMS(MONGO_API_QUERY_MAX_TIME_MS).toArray();
+    const hasNextPage = docs.length > page.limit;
+    const visible = docs.slice(0, page.limit);
+    const last = visible.at(-1);
+    const scopeKey = admin ? advisorContractsScope : ownerContractsScope(scope.userId);
+    const nextPage = pageInfo(
+      page.limit,
+      hasNextPage,
+      last ? { sortValue: asString((last as Record<string, unknown>)[order]), id: last._id } : null,
+      scopeKey,
+    );
+    const pendingCount = admin && !page.cursor
+      ? await rows(db, "contracts").countDocuments({ "review.requestedAt": { $gt: "" }, "review.status": "pending" }, { maxTimeMS: MONGO_API_QUERY_MAX_TIME_MS })
+      : undefined;
     return {
       ok: true as const,
-      truncated,
-      contracts: docs.slice(0, LIST_CAP).map((doc) => toContract(doc as Record<string, unknown>, admin)),
+      truncated: hasNextPage,
+      pageInfo: nextPage,
+      ...(pendingCount === undefined ? {} : { pendingCount }),
+      contracts: visible.map(contractListItemFromRow),
     };
   });
 }
@@ -1347,7 +1232,7 @@ export async function readContract(
 ): Promise<{ ok: true; contract: PublicContract; userId: string; fileKey: string | null } | StoreDown | { ok: false; error: "not_found" }> {
   return withDb(async (db) => {
     const filter = "admin" in scope ? { _id: id, ...advisorQueue } : { _id: id, userId: scope.userId };
-    const doc = await rows(db, "contracts").findOne(filter);
+    const doc = await rows(db, "contracts").findOne(filter, { maxTimeMS: MONGO_API_QUERY_MAX_TIME_MS });
     if (!doc) return { ok: false as const, error: "not_found" as const };
     const row = doc as Record<string, unknown>;
     return { ok: true as const, contract: toContract(row, "admin" in scope), userId: asString(row.userId), fileKey: asString(row.fileKey) || null };
@@ -1411,6 +1296,7 @@ export async function savePlan(plan: Plan): Promise<{ ok: true; plans: Plan[] } 
       if (mongoCode(error) === 121) return { ok: false as const, error: "invalid_document" as const };
       throw error;
     }
+    await invalidatePublicProductContentCache();
     return { ok: true as const, plans: mergedPlansForRelease(await storedPlans(db), release) };
   });
 }
@@ -1423,6 +1309,7 @@ export async function deletePlan(key: string): Promise<
     if (!release) return { ok: false as const, error: "store_unavailable" as const };
     const result = await rows(db, "plans").deleteOne({ _id: key });
     if (result.deletedCount === 0) return { ok: false as const, error: "not_found" as const };
+    await invalidatePublicProductContentCache();
     return { ok: true as const, plans: mergedPlansForRelease(await storedPlans(db), release) };
   });
 }
@@ -1482,14 +1369,33 @@ export async function deletePromo(code: string): Promise<
   });
 }
 
-export async function listTemplates(userId: string): Promise<
-  { ok: true; templates: PublicTemplate[]; truncated: boolean } | StoreDown
+export async function listTemplates(userId: string, page: PageRequest): Promise<
+  { ok: true; templates: PublicTemplate[]; truncated: boolean; pageInfo: ReturnType<typeof pageInfo> } | StoreDown
 > {
   return withDb(async (db) => {
-    const docs = await rows(db, "templates").find({ userId }).sort({ createdAt: -1 }).limit(LIST_CAP + 1).toArray();
-    const truncated = docs.length > LIST_CAP;
-    const templates = docs.slice(0, LIST_CAP).map(templateFromRow);
-    return { ok: true as const, templates, truncated };
+    const filter = page.cursor ? { $and: [
+      { userId },
+      { $or: [
+        { createdAt: { $lt: page.cursor.sortValue } },
+        { createdAt: page.cursor.sortValue, _id: { $lt: page.cursor.id } },
+      ] },
+    ] } : { userId };
+    const docs = await rows(db, "templates").find(filter, { maxTimeMS: MONGO_API_QUERY_MAX_TIME_MS })
+      .sort({ createdAt: -1, _id: -1 }).limit(page.limit + 1).toArray();
+    const hasNextPage = docs.length > page.limit;
+    const visible = docs.slice(0, page.limit);
+    const last = visible.at(-1);
+    return {
+      ok: true as const,
+      templates: visible.map(templateFromRow),
+      truncated: hasNextPage,
+      pageInfo: pageInfo(
+        page.limit,
+        hasNextPage,
+        last ? { sortValue: asString(last.createdAt), id: last._id } : null,
+        ownerTemplatesScope(userId),
+      ),
+    };
   });
 }
 
@@ -1549,40 +1455,92 @@ export async function loadOverview(now: Date): Promise<
   return withDb(async (db) => {
     const release = await activeProductRelease(db);
     if (!release) return { ok: false as const, error: "store_unavailable" as const };
-    const docs = await rows(db, "profiles").find({}).sort({ _id: 1 }).limit(PROFILE_CAP + 1).toArray();
-    const truncated = docs.length > PROFILE_CAP;
-    const profiles = docs.slice(0, PROFILE_CAP) as Record<string, unknown>[];
-    const ids = profiles.map((doc) => asString(doc._id)).filter((id) => id.length > 0);
-    const stats = ids.length > 0
-      ? await rows(db, "contracts").aggregate<{
-        users: { _id: string; count: number }[];
-        templates: OverviewTemplate[];
-        categories: OverviewTemplate[];
-      }>([
+    const plans = mergedPlansForRelease(await storedPlans(db), release);
+    const contractCollection = rows(db, "contracts");
+    const stats = await contractCollection.aggregate<{
+      templates: OverviewTemplate[];
+      categories: OverviewTemplate[];
+    }>([
+      { $facet: {
+        templates: [
+          { $group: { _id: "$templateId", name: { $min: "$templateName" }, uses: { $sum: 1 } } },
+          { $sort: { uses: -1, _id: 1 } },
+          { $limit: 6 },
+          { $project: { _id: 0, name: 1, uses: 1 } },
+        ],
+        categories: [
+          { $group: { _id: { $switch: {
+            branches: release.catalog.map((item) => ({ case: { $eq: ["$templateId", item.id] }, then: item.cat })),
+            default: "Uploaded / custom",
+          } }, uses: { $sum: 1 } } },
+          { $sort: { uses: -1, _id: 1 } },
+          { $project: { _id: 0, name: "$_id", uses: 1 } },
+        ],
+      } },
+    ], { maxTimeMS: MONGO_OVERVIEW_QUERY_MAX_TIME_MS, allowDiskUse: true }).next();
+    const countCursor = contractCollection.aggregate<{ _id: string; count: number }>(overviewContractCountPipeline(), {
+      maxTimeMS: MONGO_OVERVIEW_QUERY_MAX_TIME_MS,
+      allowDiskUse: true,
+    });
+    const profileCursor = rows(db, "profiles").find({}, { projection: OVERVIEW_PROFILE_PROJECTION })
+      .sort({ _id: 1 }).batchSize(200).maxTimeMS(MONGO_OVERVIEW_QUERY_MAX_TIME_MS);
+    const accumulator = createOverviewAccumulator(now, plans);
+    try {
+      let contractCount = await countCursor.next();
+      for await (const value of profileCursor) {
+        const doc = value as Record<string, unknown>;
+        const id = asString(doc._id);
+        while (contractCount && contractCount._id < id) contractCount = await countCursor.next();
+        const user: OverviewUser = {
+          id,
+          first: asString(doc.first),
+          last: asString(doc.last),
+          email: asString(doc.email),
+          phone: asString(doc.phone),
+          memberSince: asString(doc.memberSince),
+          plan: profilePlan(doc, now.getTime()),
+          contracts: contractCount?._id === id ? contractCount.count : 0,
+          acct: asAcct(doc.acct),
+          lastActive: asString(doc.lastActive),
+          status: activityStatus(asString(doc.lastActive), now),
+          subState: asString(doc.subState),
+          subEnd: asString(doc.subEnd),
+          paidThrough: asString(doc.paidThrough),
+          prevPlan: asString(doc.prevPlan),
+        };
+        addOverviewUser(accumulator, user);
+        if (contractCount?._id === id) contractCount = await countCursor.next();
+      }
+    } finally {
+      await Promise.all([countCursor.close(), profileCursor.close()]);
+    }
+    const templates = stats?.templates ?? [];
+    return { ok: true as const, ...finishOverviewAccumulator(accumulator, templates[0], templates, stats?.categories ?? []) };
+  });
+}
+
+export async function listAdminUsers(page: PageRequest, now: Date): Promise<
+  { ok: true; users: OverviewUser[]; pageInfo: ReturnType<typeof pageInfo> } | StoreDown
+> {
+  return withDb(async (db) => {
+    const range = page.cursor ? { $or: [
+      { memberSince: { $lt: page.cursor.sortValue } },
+      { memberSince: page.cursor.sortValue, _id: { $lt: page.cursor.id } },
+    ] } : null;
+    const query = range ? { $and: [range] } : {};
+    const docs = await rows(db, "profiles").find(query, { projection: OVERVIEW_PROFILE_PROJECTION })
+      .sort({ memberSince: -1, _id: -1 }).limit(page.limit + 1).maxTimeMS(MONGO_API_QUERY_MAX_TIME_MS).toArray();
+    const hasNextPage = docs.length > page.limit;
+    const visible = docs.slice(0, page.limit) as Record<string, unknown>[];
+    const ids = visible.map((doc) => asString(doc._id)).filter(Boolean);
+    const counts = ids.length
+      ? await rows(db, "contracts").aggregate<{ _id: string; count: number }>([
         { $match: { userId: { $in: ids } } },
-        {
-          $facet: {
-            users: [{ $group: { _id: "$userId", count: { $sum: 1 } } }],
-            templates: [
-              { $group: { _id: "$templateId", name: { $min: "$templateName" }, uses: { $sum: 1 } } },
-              { $sort: { uses: -1, _id: 1 } },
-              { $limit: 6 },
-              { $project: { _id: 0, name: 1, uses: 1 } },
-            ],
-            categories: [
-              { $group: { _id: { $switch: {
-                branches: release.catalog.map((item) => ({ case: { $eq: ["$templateId", item.id] }, then: item.cat })),
-                default: "Uploaded / custom",
-              } }, uses: { $sum: 1 } } },
-              { $sort: { uses: -1, _id: 1 } },
-              { $project: { _id: 0, name: "$_id", uses: 1 } },
-            ],
-          },
-        },
-      ]).next()
-      : null;
-    const counts = new Map(stats?.users.map((row) => [row._id, row.count]));
-    const users: OverviewUser[] = profiles.map((doc) => {
+        { $group: { _id: "$userId", count: { $sum: 1 } } },
+      ], { maxTimeMS: MONGO_API_QUERY_MAX_TIME_MS, allowDiskUse: true }).toArray()
+      : [];
+    const contractCounts = new Map(counts.map((row) => [row._id, row.count]));
+    const users: OverviewUser[] = visible.map((doc) => {
       const id = asString(doc._id);
       return {
         id,
@@ -1592,7 +1550,7 @@ export async function loadOverview(now: Date): Promise<
         phone: asString(doc.phone),
         memberSince: asString(doc.memberSince),
         plan: profilePlan(doc, now.getTime()),
-        contracts: counts.get(id) ?? 0,
+        contracts: contractCounts.get(id) ?? 0,
         acct: asAcct(doc.acct),
         lastActive: asString(doc.lastActive),
         status: activityStatus(asString(doc.lastActive), now),
@@ -1602,9 +1560,13 @@ export async function loadOverview(now: Date): Promise<
         prevPlan: asString(doc.prevPlan),
       };
     });
-    const plans = mergedPlansForRelease(await storedPlans(db), release);
-    const templates = stats?.templates ?? [];
-    return { ok: true as const, truncated, users, templates, categories: stats?.categories ?? [],
-      measuredAt: now.toISOString(), report: overviewReport(users, now, plans, templates[0]) };
+    const last = visible.at(-1);
+    return {
+      ok: true as const,
+      users,
+      pageInfo: pageInfo(page.limit, hasNextPage,
+        last ? { sortValue: asString(last.memberSince), id: asString(last._id) } : null,
+        adminUsersScope),
+    };
   });
 }

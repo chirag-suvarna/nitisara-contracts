@@ -1,8 +1,8 @@
 import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 
-import { niceDate } from "./dates";
-import { previewOpening, sections, slugify } from "./document";
-import type { DocumentModel } from "./types";
+import { niceDate } from "./dates.ts";
+import { previewOpening, sections, slugify } from "./document.ts";
+import type { DocumentModel } from "./types.ts";
 
 export const PDF_PAGE = { width: 595.28, height: 841.89 } as const;
 const MARGIN = 56;
@@ -30,22 +30,39 @@ type PdfLine = { kind: "line"; x1: number; y: number; x2: number };
 export type PdfInstruction = PdfText | PdfRect | PdfLine;
 type PdfSourceLine = { t: string; size: number; bold?: boolean };
 
-function pdfGlyph(character: string, font: Font) {
+type GlyphMetrics = { code: number; width: number };
+const glyphMetricsByFont = new Map<Font, Map<number, GlyphMetrics>>();
+
+function glyphMetrics(character: string, font: Font): GlyphMetrics {
   const point = character.codePointAt(0) ?? 0;
+  let byPoint = glyphMetricsByFont.get(font);
+  if (!byPoint) {
+    byPoint = new Map();
+    glyphMetricsByFont.set(font, byPoint);
+  }
+  const cached = byPoint.get(point);
+  if (cached) return cached;
   if (!Encodings.WinAnsi.canEncodeUnicodeCodePoint(point)) throw new UnsupportedPdfTextError("pdf_unsupported_text");
   const glyph = Encodings.WinAnsi.encodeUnicodeCodePoint(point);
   const width = font.getWidthOfGlyph(glyph.name);
   if (typeof width !== "number") throw new UnsupportedPdfTextError("pdf_unsupported_text");
+  const metrics = { code: glyph.code, width };
+  byPoint.set(point, metrics);
+  return metrics;
+}
+
+function pdfGlyph(character: string, font: Font) {
+  const glyph = glyphMetrics(character, font);
   let text = character;
   if (glyph.code >= 0x7f) text = `\\${glyph.code.toString(8).padStart(3, "0")}`;
   else if (character === "\\" || character === "(" || character === ")") text = `\\${character}`;
-  return { pdf: text, width };
+  return text;
 }
 
 function fitLine(value: string, font: Font, size: number) {
   const words = value.normalize("NFC").replaceAll("₹", "Rs. ").match(/\S+/g) ?? [];
   const limit = CONTENT_WIDTH * 1000 / size;
-  const space = pdfGlyph(" ", font).width;
+  const space = glyphMetrics(" ", font).width;
   const lines: { text: string; pdf: string; width: number }[] = [];
   let text = "";
   let pdf = "";
@@ -57,19 +74,27 @@ function fitLine(value: string, font: Font, size: number) {
     width = 0;
   };
   for (const word of words) {
-    const glyphs = Array.from(word, (character) => ({ character, ...pdfGlyph(character, font) }));
-    const wordWidth = glyphs.reduce((total, glyph) => total + glyph.width, 0);
+    const glyphWidths = new Float64Array(word.length);
+    let wordWidth = 0;
+    let glyphIndex = 0;
+    for (const character of word) {
+      const glyphWidth = glyphMetrics(character, font).width;
+      glyphWidths[glyphIndex++] = glyphWidth;
+      wordWidth += glyphWidth;
+    }
     if (text && width + space + wordWidth > limit) finish();
     if (text) {
       text += " ";
       pdf += " ";
       width += space;
     }
-    for (const glyph of glyphs) {
-      if (width + glyph.width > limit) finish();
-      text += glyph.character;
-      pdf += glyph.pdf;
-      width += glyph.width;
+    glyphIndex = 0;
+    for (const character of word) {
+      const glyphWidth = glyphWidths[glyphIndex++];
+      if (width + glyphWidth > limit) finish();
+      text += character;
+      pdf += pdfGlyph(character, font);
+      width += glyphWidth;
     }
   }
   finish();

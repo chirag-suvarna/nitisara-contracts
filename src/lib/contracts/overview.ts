@@ -126,10 +126,16 @@ export type OverviewTemplate = { name: string; uses: number };
 
 export type AdminOverviewData = {
   report: OverviewReport;
-  users: OverviewUser[];
+  cohorts: Record<"all" | "365" | "90" | "30", Pick<OverviewReport, "total" | "paidUsers" | "conversion" | "totalContracts" | "mrr">>;
+  leaders: {
+    topUsers: OverviewUser[];
+    latestUsers: OverviewUser[];
+    activeSubscribers: OverviewUser[];
+    inactiveSubscribers: OverviewUser[];
+  };
+  growthTimeline: { date: string; count: number }[];
   templates: OverviewTemplate[];
   categories: OverviewTemplate[];
-  truncated: boolean;
   measuredAt: string;
 };
 
@@ -149,6 +155,7 @@ export function usersCsv(users: readonly OverviewUser[], plans: readonly Plan[])
 export type OverviewReport = {
   total: number;
   totalContracts: number;
+  generatedUsers: number;
   proCount: number;
   freeCount: number;
   paidUsers: number;
@@ -261,6 +268,7 @@ export function overviewReport(
   return {
     total,
     totalContracts,
+    generatedUsers: users.filter((user) => (user.contracts || 0) > 0).length,
     proCount: users.filter((user) => user.plan === "pro" || user.plan === "yearly").length,
     freeCount: users.filter((user) => user.plan === "free").length,
     paidUsers,

@@ -17,7 +17,6 @@ import {
   otpCaptchaOptions,
   turnstileAction,
   turnstileHostname,
-  turnstileRemoteIp,
   turnstileSiteKey,
 } from "../../src/lib/config/public-props";
 import { secretsMatch } from "../../src/lib/cron/secret";
@@ -121,7 +120,7 @@ test("r2 requires every credential and uses region auto", () => {
   assert.equal(integrationPlan({ ...READY_ENV, CLOUDFLARE_R2_BUCKET_NAME: "" }).r2Bucket, false);
 });
 
-test("turnstile action and remote ip fail closed", () => {
+test("turnstile action and site key validation fail closed", () => {
   assert.equal(turnstileAction("bad action"), null);
   assert.equal(turnstileAction("status"), "status");
   assert.equal(turnstileAction("a".repeat(33)), null);
@@ -129,10 +128,6 @@ test("turnstile action and remote ip fail closed", () => {
   assert.equal(turnstileSiteKey("site-key", "bad action"), null);
   assert.equal(turnstileSiteKey("", "status"), null);
   assert.equal(turnstileSiteKey("site-key", "status"), "site-key");
-  assert.equal(turnstileRemoteIp("unknown"), false);
-  assert.equal(turnstileRemoteIp("203.0.113.1"), true);
-  assert.equal(turnstileRemoteIp("::1"), true);
-  assert.equal(turnstileRemoteIp("1.2.3"), false);
 });
 
 test("OTP requires a fresh Turnstile token or an unconfigured nonproduction environment", () => {

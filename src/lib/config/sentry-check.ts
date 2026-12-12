@@ -7,6 +7,17 @@ export function sentryManagementMode(
   return token === null ? "cli" : "api";
 }
 
+export function sentrySourceMapUploadEnabled(
+  token: string | null,
+  organization: string | null,
+  project: string | null,
+  ci: string | null,
+  vercel: string | null,
+): boolean {
+  const managedBuild = ci === "true" || vercel === "1" || vercel === "true";
+  return Boolean(token && organization && project && managedBuild);
+}
+
 export function sentryCliProjectStatus(
   projectName: unknown,
   expectedName: string,

@@ -36,6 +36,6 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "invalid_query" }, { status: 400, headers: decision.headers });
   }
 
-  const result = await runGraphql(prepared.query, prepared.variables, slug);
+  const result = await runGraphql(prepared, slug);
   return jsonResponse(result, { headers: decision.headers });
 }

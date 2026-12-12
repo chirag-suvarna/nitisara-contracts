@@ -4,8 +4,9 @@ import { BUILTIN_PROMOS } from "../../src/lib/contracts/promos";
 import { documentFromInput } from "../../src/lib/contracts/assemble";
 import { sections } from "../../src/lib/contracts/document";
 import type { GenerateInput } from "../../src/lib/contracts/input";
-import { markOverviewViewer, overviewReport, type OverviewUser } from "../../src/lib/contracts/overview";
-import type { PublicContract, PublicTemplate } from "../../src/lib/contracts/records";
+import { addOverviewUser, createOverviewAccumulator, finishOverviewAccumulator } from "../../src/lib/contracts/overview-stream";
+import type { OverviewUser } from "../../src/lib/contracts/overview";
+import { contractListItem, type ContractListItem, type PublicContract, type PublicTemplate } from "../../src/lib/contracts/records";
 import { agreement, viewer } from "./sample";
 
 const date = "2026-11-21T12:00:00Z";
@@ -20,7 +21,7 @@ const uploadedTemplate: PublicTemplate = {
 const reviewed = {
   ...agreement, id: "00000000-0000-4000-8000-000000000003", title: "Reviewed agreement",
   reviewed: [{ h: "Confidentiality", p: "The revised wording was published." }],
-  review: { ...agreement.review, status: "reviewed", reviewedAt: date, publishedAt: date, note: "Revised clause one." },
+  review: { ...agreement.review, status: "reviewed" as const, reviewedAt: date, publishedAt: date, note: "Revised clause one." },
 };
 function adminUser(id: string, first: string, last: string, email: string, phone: string, memberSince: string,
   plan: string, contracts: number, status = "Active", acct: OverviewUser["acct"] = "active",
@@ -45,22 +46,35 @@ const adminUsers: OverviewUser[] = [
 
 test.beforeEach(async ({ page, baseURL }) => {
   let users = adminUsers;
-  const overview = () => ({ report: overviewReport(users, new Date(date)), users: markOverviewViewer(users, viewer.id), templates: [], categories: [], truncated: false, measuredAt: date });
+  const overview = () => {
+    const accumulator = createOverviewAccumulator(new Date(date), BUILTIN_PLANS);
+    for (const user of users) addOverviewUser(accumulator, user);
+    return finishOverviewAccumulator(accumulator);
+  };
+  const contractRecords = new Map([agreement, reviewed].map((item) => [item.id, item]));
+  const contractSummaries: ContractListItem[] = [contractListItem(agreement), contractListItem(reviewed)];
   const data: Record<string, unknown> = {
-    contracts: { contracts: [agreement, reviewed], truncated: false },
-    "contracts/review": { contracts: [agreement, reviewed], truncated: false },
-    templates: { templates: [], truncated: false },
+    contracts: { items: contractSummaries, contracts: contractSummaries, truncated: false, pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } },
+    "contracts/review": { items: contractSummaries, contracts: contractSummaries, truncated: false, pendingCount: 1, pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } },
+    templates: { items: [], templates: [], truncated: false, pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } },
     "admin/overview": overview(),
     "admin/access": { admins: ["reader@example.invalid"], lawyers: ["lawyer@example.invalid"], revision: "00000000-0000-4000-8000-000000000001", currentEmail: "reader@example.invalid" },
     "admin/plans": { plans: BUILTIN_PLANS }, "admin/promos": { promos: BUILTIN_PROMOS },
     "billing/subscriptions": { providers: { monthly: [], yearly: [] }, subscription: null },
-    "billing/checkout?history=1": { receipts: [], next: null },
+    "billing/checkout?history=1": { items: [], receipts: [], next: null, pageInfo: { hasNextPage: false, nextCursor: null, limit: 20 } },
   };
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== baseURL) return route.abort();
     if (!url.pathname.startsWith("/api/v1/")) return route.continue();
-    const key = url.pathname.slice("/api/v1/".length) + url.search;
+    const path = url.pathname.slice("/api/v1/".length);
+    const key = path + url.search;
+    if ((path === "contracts" || path === "contracts/review") && url.searchParams.has("contractId")) {
+      const id = url.searchParams.get("contractId");
+      const contract = id ? contractRecords.get(id) : undefined;
+      await route.fulfill(contract ? { json: { contract } } : { status: 404, json: { error: "not_found" } });
+      return;
+    }
     if (key === "contracts" && route.request().method() === "POST") {
       const body = route.request().postDataJSON() as GenerateInput;
       const model = documentFromInput(body);
@@ -71,11 +85,13 @@ test.beforeEach(async ({ page, baseURL }) => {
         ...body,
         title: "Persisted uploaded schedule",
         sections: [...sections(model), { h: "Server-confirmed wording", p: "This wording came back from the saved contract record." }],
-        review: { ...agreement.review, status: "none", requestedAt: null },
+        review: { ...agreement.review, status: "none" as const, requestedAt: null },
         reviewed: null,
       };
-      const current = data.contracts as { contracts: PublicContract[]; truncated: boolean };
-      data.contracts = { contracts: [generated, ...current.contracts], truncated: false };
+      contractRecords.set(generated.id, generated);
+      const current = data.contracts as { contracts: ContractListItem[]; truncated: boolean };
+      const summaries = [contractListItem(generated), ...current.contracts];
+      data.contracts = { items: summaries, contracts: summaries, truncated: false, pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } };
       await new Promise((resolve) => setTimeout(resolve, 650));
       await route.fulfill({ json: { contract: generated } });
       return;
@@ -108,6 +124,10 @@ test.beforeEach(async ({ page, baseURL }) => {
       await route.fulfill({ json: { completed: true } });
       return;
     }
+    if (path === "admin/users" && route.request().method() === "GET") {
+      await route.fulfill({ json: { items: users, users, pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } } });
+      return;
+    }
     if (key === "admin/access" && route.request().method() === "PUT") {
       const body = route.request().postDataJSON() as { admins: string[]; lawyers: string[]; revision: string };
       data[key] = { ...body, revision: "00000000-0000-4000-8000-000000000002", currentEmail: "reader@example.invalid" };
@@ -115,15 +135,17 @@ test.beforeEach(async ({ page, baseURL }) => {
       return;
     }
     expect(route.request().method()).toBe("GET");
-    expect(Object.hasOwn(data, key), key).toBe(true);
-    await route.fulfill({ json: data[key] });
+    const lookup = Object.keys(data).find((candidate) => candidate === key || (candidate.includes("?") && key.startsWith(candidate + "&"))) ?? path;
+    expect(Object.hasOwn(data, lookup), key).toBe(true);
+    await route.fulfill({ json: data[lookup] });
   });
 });
 
 async function exposeUploadedTemplate(page: Page) {
-  await page.route("**/api/v1/templates", async (route) => {
+  await page.route(/\/api\/v1\/templates(?:\?.*)?$/u, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    await route.fulfill({ json: { templates: [uploadedTemplate], truncated: false } });
+    await route.fulfill({ json: { items: [uploadedTemplate], templates: [uploadedTemplate], truncated: false,
+      pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } } });
   });
 }
 
@@ -152,10 +174,11 @@ test("workspace follows the mockup hero and reveals templates in batches", async
   }));
   let releaseTemplates!: () => void;
   const templatesGate = new Promise<void>((resolve) => { releaseTemplates = resolve; });
-  await page.route("**/api/v1/templates", async (route) => {
+  await page.route(/\/api\/v1\/templates(?:\?.*)?$/u, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await templatesGate;
-    await route.fulfill({ json: { templates: batch, truncated: false } });
+    await route.fulfill({ json: { items: batch, templates: batch, truncated: false,
+      pageInfo: { hasNextPage: false, nextCursor: null, limit: 25 } } });
   });
 
   await page.goto("/?role=advisor");
@@ -207,6 +230,121 @@ test("Done and Reviews show page-shaped loading states", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toHaveCount(0);
   releaseContracts();
   await expect(page.getByRole("heading", { name: "Submissions", exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+test("Done discards an older page response after the first page refreshes", async ({ page }) => {
+  let refreshedPageReads = 0;
+  let reviewSubmitted = false;
+  let releaseOlderPage!: () => void;
+  let markOlderPageStarted!: () => void;
+  const olderPageGate = new Promise<void>((resolve) => { releaseOlderPage = resolve; });
+  const olderPageStarted = new Promise<void>((resolve) => { markOlderPageStarted = resolve; });
+  const reviewable = { ...agreement, review: { ...agreement.review, status: "none" as const, requestedAt: null } };
+  const requested = { ...reviewable, review: { ...reviewable.review, status: "pending" as const, requestedAt: date } };
+  const refreshed = { ...requested, title: "Refreshed agreement" };
+  const stalePage = { ...reviewed, id: "00000000-0000-4000-8000-000000000018", title: "Stale page contract" };
+
+  await page.route(/\/api\/v1\/contracts(?:\/review)?(?:\?.*)?$/u, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/v1/contracts/review" && route.request().method() === "POST") {
+      reviewSubmitted = true;
+      await route.fulfill({ json: { contract: requested } });
+      return;
+    }
+    if (url.pathname !== "/api/v1/contracts") return route.fallback();
+    if (route.request().method() !== "GET") return route.fallback();
+    const cursor = url.searchParams.get("cursor");
+    if (cursor) {
+      markOlderPageStarted();
+      await olderPageGate;
+      const items = [contractListItem(stalePage)];
+      await route.fulfill({ json: { items, contracts: items, pageInfo: { hasNextPage: false, nextCursor: null, limit: 1 } } });
+      return;
+    }
+    if (reviewSubmitted) refreshedPageReads += 1;
+    const item = contractListItem(reviewSubmitted ? refreshed : reviewable);
+    const items = [item];
+    await route.fulfill({ json: { items, contracts: items, pageInfo: { hasNextPage: true, nextCursor: "older-page", limit: 1 } } });
+  });
+
+  await page.goto("/?role=advisor");
+  await page.getByRole("button", { name: /^Done\b/ }).click();
+  await expect(page.getByRole("heading", { name: reviewable.title })).toBeVisible();
+  await page.getByRole("button", { name: "Load more saved contracts" }).click();
+  await olderPageStarted;
+  await page.getByRole("button", { name: `Request advisor review for ${reviewable.title}` }).click();
+  await expect.poll(() => refreshedPageReads).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: refreshed.title })).toBeVisible();
+  releaseOlderPage();
+  await expect(page.getByRole("heading", { name: "Stale page contract" })).toHaveCount(0);
+  await expect(page.locator('section[aria-labelledby="done-heading"] article')).toHaveCount(1);
+});
+
+test("uploaded-template refresh discards an older page response", async ({ page }) => {
+  let removed = false;
+  let refreshedPageReads = 0;
+  let releaseOlderPage!: () => void;
+  let markOlderPageStarted!: () => void;
+  let markOlderPageFinished!: () => void;
+  const olderPageGate = new Promise<void>((resolve) => { releaseOlderPage = resolve; });
+  const olderPageStarted = new Promise<void>((resolve) => { markOlderPageStarted = resolve; });
+  const olderPageFinished = new Promise<void>((resolve) => { markOlderPageFinished = resolve; });
+  const olderTemplate: PublicTemplate = {
+    ...uploadedTemplate,
+    id: "uploaded-service-schedule-older",
+    name: "Older uploaded template",
+  };
+
+  await page.route(/\/api\/v1\/templates(?:\?.*)?$/u, async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "DELETE") {
+      removed = true;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
+    if (route.request().method() !== "GET") return route.fallback();
+    if (url.searchParams.has("cursor")) {
+      markOlderPageStarted();
+      await olderPageGate;
+      await route.fulfill({
+        json: {
+          items: [olderTemplate], templates: [olderTemplate],
+          pageInfo: { hasNextPage: false, nextCursor: null, limit: 1 },
+        },
+      });
+      markOlderPageFinished();
+      return;
+    }
+    if (removed) refreshedPageReads += 1;
+    const items = removed ? [] : [uploadedTemplate];
+    await route.fulfill({
+      json: {
+        items, templates: items,
+        pageInfo: removed
+          ? { hasNextPage: false, nextCursor: null, limit: 1 }
+          : { hasNextPage: true, nextCursor: "older-template-page", limit: 1 },
+      },
+    });
+  });
+
+  await page.goto("/?role=admin");
+  await expect(page.getByRole("button", { name: "Load more uploaded templates", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Load more uploaded templates", exact: true }).click();
+  await olderPageStarted;
+
+  await page.getByRole("button", { name: "Admin", exact: true }).click();
+  const rail = page.getByRole("navigation", { name: "Admin", exact: true });
+  await rail.getByRole("button", { name: "Templates", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Contract template builder" })).toBeVisible();
+  await page.getByRole("button", { name: `Remove ${uploadedTemplate.name}`, exact: true }).click();
+  await page.getByRole("group", { name: `Remove ${uploadedTemplate.name}` })
+    .getByRole("button", { name: "Confirm removal" }).click();
+  await expect.poll(() => refreshedPageReads).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: uploadedTemplate.name })).toHaveCount(0);
+
+  releaseOlderPage();
+  await olderPageFinished;
+  await expect(page.getByRole("heading", { name: olderTemplate.name })).toHaveCount(0);
 });
 
 test("workspace includes the animated workflow and mockup footer", async ({ page }) => {
@@ -516,9 +654,11 @@ test("advisor selects a pending review and opens the editor", async ({ page }, i
 
 test("generator keeps the draft after a failed save and can retry", async ({ page }) => {
   let attempts = 0;
+  const idempotencyKeys: string[] = [];
   await page.route("**/api/v1/contracts", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     attempts += 1;
+    idempotencyKeys.push(route.request().headers()["idempotency-key"] ?? "");
     if (attempts === 1) {
       await route.fulfill({ status: 503, json: { error: "storage_unavailable" } });
       return;
@@ -549,6 +689,8 @@ test("generator keeps the draft after a failed save and can retry", async ({ pag
   await wizard.getByRole("button", { name: /Generate Contract/ }).click();
   await expect(wizard.getByRole("heading", { name: "Final document" })).toBeVisible();
   expect(attempts).toBe(2);
+  expect(idempotencyKeys[0]).toBeTruthy();
+  expect(idempotencyKeys[1]).toBe(idempotencyKeys[0]);
 });
 
 test("administrator dashboard exposes review queue and database-backed team access", async ({ page }, info) => {
@@ -557,6 +699,9 @@ test("administrator dashboard exposes review queue and database-backed team acce
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   const rail = page.getByRole("navigation", { name: "Admin", exact: true });
   await expect(rail.getByRole("button", { name: "Reviews", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Users", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^TA Target Account/ })).toBeVisible();
+  await rail.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("button", { name: "Total users — open Users" })).toContainText("4 accounts joined in the last 12 months");
   for (const [entry, title] of [["Overview", "Overview — data analysis"], ["Users", "Users"], ["Plans", "Plans"], ["Templates", "Contract template builder"]]) {
     await rail.getByRole("button", { name: entry, exact: true }).click();

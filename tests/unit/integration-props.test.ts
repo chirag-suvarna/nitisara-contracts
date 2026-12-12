@@ -13,6 +13,7 @@ import {
 import { DEFAULT_PROJECT_SLUG, rateLimitPrefix } from "../../src/lib/config/slug";
 import { bearerValue, secretsMatch } from "../../src/lib/cron/secret";
 import { cronMonitor } from "../../src/lib/cron/monitor";
+import { siteverifyRequestBody } from "../../src/lib/cloudflare/turnstile-request";
 import { EMPTY_ENV, EMPTY_PLAN, READY_ENV, READY_PLAN } from "../fixtures/integration-env";
 import { samePlan } from "../fixtures/measure-plan";
 
@@ -38,6 +39,15 @@ test("an empty env keeps the pool size and skips the limiter", () => {
   assert.equal(plan.turnstileHost, null);
   assert.equal(missingRedisDecision(undefined).action, "skip");
   assert.equal(missingRedisDecision("production").action, "unavailable");
+});
+
+test("Turnstile Siteverify body contains only the secret and response token", () => {
+  const body = siteverifyRequestBody("token-for-test", "token-for-test");
+  assert.deepEqual([...body.entries()], [
+    ["secret", "token-for-test"],
+    ["response", "token-for-test"],
+  ]);
+  assert.equal(body.has("remoteip"), false);
 });
 
 test("Resend email props require sender and API key without returning other secrets", () => {

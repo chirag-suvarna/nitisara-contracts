@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { apiGateDecision } from "@/lib/http/api-gate";
+import { apiGateDecision, readinessMethodResponse, shouldRefreshSupabaseSession } from "@/lib/http/api-gate";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
@@ -14,6 +14,11 @@ export async function proxy(request: NextRequest) {
       { error: "internal_only" },
       { status: 403, headers: { "cache-control": "no-store" } },
     );
+  }
+  const methodResponse = readinessMethodResponse(request.nextUrl.pathname, request.method);
+  if (methodResponse) return methodResponse;
+  if (!shouldRefreshSupabaseSession(request.nextUrl.pathname)) {
+    return NextResponse.next({ request });
   }
   return updateSession(request);
 }

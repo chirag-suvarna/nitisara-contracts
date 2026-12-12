@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+
+import { cleanPlaywrightTypeIncludes } from "../../scripts/clean-playwright-types.mjs";
+import playwrightDistDirectory from "../../scripts/playwright-dist.cjs";
 
 test("Playwright isolates build output when NEXT_DIST_DIR has a trailing slash", async () => {
   const previous = process.env.NEXT_DIST_DIR;
@@ -17,23 +20,41 @@ test("Playwright isolates build output when NEXT_DIST_DIR has a trailing slash",
 
     assert.equal(e2eServer?.env?.NEXT_DIST_DIR, ".next-e2e");
     assert.equal(visualServer?.env?.NEXT_DIST_DIR, ".next-visual");
+    assert.ok(e2e.globalTeardown);
+    assert.ok(visual.globalTeardown);
     assert.match(e2eServer?.command ?? "", /^node scripts\/clear-playwright-dist\.mjs &&/);
     assert.match(visualServer?.command ?? "", /^node \.\.\/\.\.\/scripts\/clear-playwright-dist\.mjs &&/);
     assert.equal(e2eServer?.env?.NODE_PATH, join(process.cwd(), "node_modules"));
     assert.equal(visualServer?.env?.NODE_PATH, join(process.cwd(), "node_modules"));
 
-    delete process.env.NEXT_DIST_DIR;
-    const [{ default: defaultE2e }, { default: defaultVisual }] = await Promise.all([
-      import(new URL("../../playwright.config.ts?default-output", import.meta.url).href),
-      import(new URL("../../tests/visual/playwright.config.ts?default-output", import.meta.url).href),
-    ]);
-    const defaultE2eServer = Array.isArray(defaultE2e.webServer) ? defaultE2e.webServer[0] : defaultE2e.webServer;
-    const defaultVisualServer = Array.isArray(defaultVisual.webServer) ? defaultVisual.webServer[0] : defaultVisual.webServer;
-    assert.equal(defaultE2eServer?.env?.NEXT_DIST_DIR, ".next-playwright-e2e");
-    assert.equal(defaultVisualServer?.env?.NEXT_DIST_DIR, ".next-playwright-visual");
+    assert.equal(playwrightDistDirectory(undefined, "e2e"), ".next-playwright-e2e");
+    assert.equal(playwrightDistDirectory(undefined, "visual"), ".next-playwright-visual");
   } finally {
     if (previous === undefined) delete process.env.NEXT_DIST_DIR;
     else process.env.NEXT_DIST_DIR = previous;
+  }
+});
+
+test("Playwright teardown removes only type includes for its isolated output directories", async () => {
+  const directory = await mkdtemp(join(process.cwd(), ".playwright-types-cleanup-"));
+  const configPath = join(directory, "tsconfig.json");
+  const config = {
+    compilerOptions: { strict: true },
+    include: [
+      "src/**/*.ts",
+      ".next/types/**/*.ts",
+      ".next-e2e/dev/types/**/*.ts",
+      ".next-e2e/dev/dev/types/**/*.ts",
+      ".next-visual/dev/types/**/*.ts",
+    ],
+  };
+  try {
+    await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+    await cleanPlaywrightTypeIncludes(configPath, ".next/");
+    const cleaned = JSON.parse(await readFile(configPath, "utf8")) as { include: string[] };
+    assert.deepEqual(cleaned.include, ["src/**/*.ts", ".next/types/**/*.ts"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

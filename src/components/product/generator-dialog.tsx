@@ -276,6 +276,8 @@ function GeneratorWizard({ template, plain, previewOnly, onClose, onUse, onDone,
 
   const pending = useRef(false);
 
+  const idempotencyAttempt = useRef<{ body: string; key: string } | null>(null);
+
   const [error, setError] = useState("");
 
   const [showAnswerErrors, setShowAnswerErrors] = useState(false);
@@ -433,6 +435,14 @@ function GeneratorWizard({ template, plain, previewOnly, onClose, onUse, onDone,
 
     const submitted = toInput(template, draft);
 
+    const body = JSON.stringify(submitted);
+
+    if (idempotencyAttempt.current?.body !== body) {
+
+      idempotencyAttempt.current = { body, key: crypto.randomUUID() };
+
+    }
+
     let persisted = false;
 
     try {
@@ -441,7 +451,9 @@ function GeneratorWizard({ template, plain, previewOnly, onClose, onUse, onDone,
 
       const result = await apiJson<{ contract: PublicContract }>("/api/v1/contracts", {
 
-        method: "POST", body: JSON.stringify(submitted),
+        method: "POST", body,
+
+        headers: { "Idempotency-Key": idempotencyAttempt.current.key },
 
       });
 

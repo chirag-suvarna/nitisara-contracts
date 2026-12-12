@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "environment": "staging",
+  "approvalStatus": "pending",
+  "approval": {
+    "reference": null,
+    "approvedBy": null,
+    "approvedAt": null,
+    "permissionEvidence": null
+  },
+  "accountId": null,
+  "endpointHost": null,
+  "bucket": null,
+  "testPrefix": null,
+  "credentialAccessKeyId": null,
+  "credentialScope": null
+}

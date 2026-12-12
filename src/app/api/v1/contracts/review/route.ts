@@ -5,6 +5,7 @@ import { isPaidPlan, planByKey } from "@/lib/contracts/plans";
 import type { ReviewState } from "@/lib/contracts/types";
 import { openProduct, openProductGet, productJson } from "@/lib/http/gated";
 import { advisorOrResponse, sessionOrResponse } from "@/lib/http/product-auth";
+import { advisorContractsScope, readPageRequest } from "@/lib/mongo/pagination";
 import { listContracts, loadPlans, readContract, readViewer, saveContractReview, storeConfigured } from "@/lib/mongo/store";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +20,22 @@ export async function GET(request: Request) {
   if (!opened.ok) return opened.response;
   const admin = await advisorOrResponse(opened.headers);
   if (!admin.ok) return admin.response;
-  const listed = await listContracts({ admin: true });
+  const contractId = new URL(request.url).searchParams.get("contractId");
+  if (contractId !== null) {
+    if (!safeId(contractId)) return productJson({ error: "not_found" }, 404, opened.headers);
+    const stored = await readContract(contractId, { admin: true });
+    if (!stored.ok) {
+      if (stored.error === "store_unavailable") return unavailable(opened.headers);
+      return productJson({ error: "not_found" }, 404, opened.headers);
+    }
+    return productJson({ contract: stored.contract }, 200, opened.headers);
+  }
+  const page = readPageRequest(new URL(request.url).searchParams, advisorContractsScope);
+  if (!page.ok) return productJson({ error: page.error }, 400, opened.headers);
+  const listed = await listContracts({ admin: true }, page.page);
   if (!listed.ok) return unavailable(opened.headers);
-  return productJson({ contracts: listed.contracts, truncated: listed.truncated }, 200, opened.headers);
+  return productJson({ items: listed.contracts, contracts: listed.contracts, truncated: listed.truncated, pageInfo: listed.pageInfo,
+    ...(listed.pendingCount === undefined ? {} : { pendingCount: listed.pendingCount }) }, 200, opened.headers);
 }
 
 export async function POST(request: Request) {

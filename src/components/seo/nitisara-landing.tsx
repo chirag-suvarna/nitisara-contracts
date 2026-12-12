@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 
-import { SlaIntakeDialog, type SlaIntakeResult, type SlaIntakeSubmission } from "@/components/product/sla-intake-dialog";
+import type { SlaIntakeResult, SlaIntakeSubmission } from "@/components/product/sla-intake-dialog";
 import { apiJson, SIGN_IN_INTENT, writeSessionJson } from "@/components/product/client-api";
 
 import { NitisaraMarkup } from "./nitisara-markup";
 import { openPolicyEvent, type PolicyKey } from "./nitisara-policy-modal";
+
+const SlaIntakeDialog = dynamic(
+  () => import("@/components/product/sla-intake-dialog").then((module) => module.SlaIntakeDialog),
+);
 
 type LandingProps = {
   brand: string;

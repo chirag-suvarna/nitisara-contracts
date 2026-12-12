@@ -6,12 +6,13 @@ import { REVERSAL_LABELS } from "@/lib/billing/reversal";
 import { paymentAmount, PROVIDER_LABELS, type PaymentReceipt } from "@/lib/billing/terms";
 import { CYCLE_META } from "@/lib/contracts/checkout";
 import { fmtMemberSince } from "@/lib/contracts/dates";
+import type { CollectionPageInfo } from "@/lib/contracts/records";
 
 import { apiJson, errorText } from "./client-api";
 import styles from "./payment-history.module.css";
 import settings from "./settings-dialog.module.css";
 
-type Page = { receipts: PaymentReceipt[]; next: string | null };
+type Page = { items?: PaymentReceipt[]; receipts: PaymentReceipt[]; next: string | null; pageInfo?: CollectionPageInfo };
 
 export function PaymentHistory({ emptyText = "There are no receipts to download yet." }: {
   emptyText?: string;
@@ -32,16 +33,20 @@ export function PaymentHistory({ emptyText = "There are no receipts to download 
   }, []);
 
   async function load() {
+    if (busy) return;
     setBusy(true);
     setError("");
-    const before = page?.next ? `&before=${encodeURIComponent(page.next)}` : "";
-    const result = await apiJson<Page>(`/api/v1/billing/checkout?history=1${before}`);
+    const cursor = page?.pageInfo?.nextCursor;
+    const legacy = page?.next;
+    const continuation = cursor ? `&cursor=${encodeURIComponent(cursor)}` : legacy ? `&before=${encodeURIComponent(legacy)}` : "";
+    const result = await apiJson<Page>(`/api/v1/billing/checkout?history=1&limit=20${continuation}`);
     setBusy(false);
     if (!result.ok) {
       setError(errorText(result.data, "Payment history could not be loaded."));
       return;
     }
-    setPage({ receipts: [...(page?.receipts ?? []), ...result.data.receipts], next: result.data.next });
+    const nextItems = result.data.items ?? result.data.receipts;
+    setPage({ items: [...(page?.items ?? page?.receipts ?? []), ...nextItems], receipts: [...(page?.receipts ?? []), ...nextItems], next: result.data.next, pageInfo: result.data.pageInfo });
   }
 
   return (
@@ -52,7 +57,7 @@ export function PaymentHistory({ emptyText = "There are no receipts to download 
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.8" /><path d="M3 10.5h18" stroke="currentColor" strokeWidth="1.8" /></svg>
         <span><b>No payments yet.</b> {emptyText}</span>
       </div>}
-      {page?.receipts.map((receipt) => (
+      {(page?.items ?? page?.receipts)?.map((receipt) => (
         <div key={receipt.id} className={styles.payment}>
           <div>
             <p className={styles.label}>{CYCLE_META[receipt.cycle].billName}</p>
@@ -66,7 +71,7 @@ export function PaymentHistory({ emptyText = "There are no receipts to download 
         </div>
       ))}
       {error && <p role="alert">{error}</p>}
-      {(!page || page.next) && (
+      {(!page || page.pageInfo?.hasNextPage || (!page.pageInfo && page.next)) && (
         <button className="btn secondary" type="button" onClick={() => void load()} disabled={busy}>
           {busy ? "Loading…" : page ? "Load older payments" : "Retry payment history"}
         </button>

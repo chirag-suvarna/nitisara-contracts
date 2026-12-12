@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { supabasePublicProps } from "@/lib/config/public-props";
+import { authCookieOptions } from "./cookie-options";
 
 export async function updateSession(request: NextRequest) {
   const props = supabasePublicProps(
@@ -16,6 +17,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(props.url, props.publishableKey, {
+    cookieOptions: authCookieOptions(process.env.NODE_ENV === "production"),
     cookies: {
       getAll() {
         return request.cookies.getAll();

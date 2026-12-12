@@ -42,6 +42,21 @@ export function validRazorpayWebhook(secret: string, signature: string | null, b
   return secretsMatch(signature, createHmac("sha256", secret).update(body).digest("hex"));
 }
 
+export function providerWebhookEventId(
+  provider: BillingProvider,
+  payload: Record<string, unknown>,
+  headers: Headers,
+): string | null {
+  if (provider === "stripe") {
+    return typeof payload.id === "string" && /^evt_[A-Za-z0-9]{1,120}$/.test(payload.id) ? payload.id : null;
+  }
+  if (provider === "razorpay") {
+    const id = headers.get("x-razorpay-event-id");
+    return id && /^[A-Za-z0-9_-]{1,160}$/.test(id) ? id : null;
+  }
+  return typeof payload.id === "string" && /^[A-Za-z0-9._-]{1,160}$/.test(payload.id) ? payload.id : null;
+}
+
 export function paypalVerificationBody(headers: Headers, webhookId: string, rawBody: string): string | null {
   const auth_algo = headers.get("paypal-auth-algo");
   const cert_url = headers.get("paypal-cert-url");

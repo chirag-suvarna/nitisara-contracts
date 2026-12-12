@@ -55,6 +55,29 @@ export function categoryForSlug(slug: string, templates?: readonly { cat: string
   return (templates ? seoCategories(templates) : SEO_CATEGORIES).find((category) => categorySlug(category) === slug) ?? null;
 }
 
+export type CatalogueRouteLookup<T> =
+  | { kind: "unavailable" }
+  | { kind: "not-found" }
+  | { kind: "found"; value: T };
+
+export function lookupPublicCategory<T extends { cat: string }>(
+  content: { ok: boolean; catalog: readonly T[] },
+  slug: string,
+): CatalogueRouteLookup<string> {
+  if (!content.ok) return { kind: "unavailable" };
+  const category = categoryForSlug(slug, content.catalog);
+  return category ? { kind: "found", value: category } : { kind: "not-found" };
+}
+
+export function lookupPublicTemplate<T extends { id: string }>(
+  content: { ok: boolean; catalog: readonly T[] },
+  id: string,
+): CatalogueRouteLookup<T> {
+  if (!content.ok) return { kind: "unavailable" };
+  const template = content.catalog.find((item) => item.id === id);
+  return template ? { kind: "found", value: template } : { kind: "not-found" };
+}
+
 export function templatePath(id: string): string {
   return `/contracts/${encodeURIComponent(id)}`;
 }
@@ -73,6 +96,13 @@ export function publicPagePaths(templates: readonly { id: string; cat: string }[
     ...seoCategories(templates).map(categoryPath),
     ...templates.map((template) => templatePath(template.id)),
   ];
+}
+
+export function publicSitemapPaths(content: {
+  ok: boolean;
+  catalog: readonly { id: string; cat: string }[];
+}): string[] | null {
+  return content.ok ? publicPagePaths(content.catalog) : null;
 }
 
 export function publicSiteOrigin(configured: string | undefined): string {

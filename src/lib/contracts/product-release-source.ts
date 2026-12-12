@@ -32,11 +32,13 @@ export function productReleaseFromManifest(
   const rawSigner = /^signed_off_by:\s*(.*?)\s*$/m.exec(manifest)?.[1];
   if (!version || version !== DEFAULT_SLA_RULE_PACK.pack_version || !rawSigner) return null;
   const unquoted = rawSigner.replace(/^['"]|['"]$/g, "");
-  const signedOffBy = unquoted && unquoted !== "null" ? unquoted : null;
+  // This repository has no trusted pack-signature verifier. A name in YAML is
+  // approval metadata, not a cryptographic signature, so it cannot activate a release.
+  if (unquoted && unquoted !== "null") return null;
   const payload: ProductReleasePayload = {
     packVersion: version,
-    status: signedOffBy ? "signed_off" as const : "draft" as const,
-    signedOffBy,
+    status: "draft",
+    signedOffBy: null,
     sourceFiles,
     catalog: catalogTemplates(),
     plans: BUILTIN_PLANS.map((plan) => ({ ...plan, features: plan.features.slice() })),

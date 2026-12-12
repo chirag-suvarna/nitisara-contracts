@@ -80,3 +80,18 @@ export function apiGateDecision(pathname: string, caller: ApiCaller): "allow" | 
   if (classifyApiPath(pathname) !== "internal") return "allow";
   return appCaller(caller) ? "allow" : "deny";
 }
+
+export function isReadinessPath(pathname: string): boolean {
+  return normalizedPathLayers(pathname).some((path) => path.toLowerCase() === "/api/ready");
+}
+
+/** The readiness endpoint is GET-only; reject Next's automatic HEAD-to-GET behavior before probes. */
+export function readinessMethodResponse(pathname: string, method: string): Response | null {
+  if (!isReadinessPath(pathname) || method === "GET") return null;
+  return new Response(null, { status: 405, headers: { Allow: "GET", "Cache-Control": "no-store" } });
+}
+
+/** Readiness uses its own bearer token and must not refresh an unrelated user session. */
+export function shouldRefreshSupabaseSession(pathname: string): boolean {
+  return !isReadinessPath(pathname);
+}

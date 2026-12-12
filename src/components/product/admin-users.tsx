@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtMemberSince } from "@/lib/contracts/dates";
+import type { CollectionPageInfo } from "@/lib/contracts/records";
 import { displayName, initialsOf, subInfo, type OverviewUser } from "@/lib/contracts/overview";
 import { planByKey } from "@/lib/contracts/plans";
 import type { AccountState, Plan } from "@/lib/contracts/types";
@@ -27,7 +28,12 @@ function Details({ user, plans }: { user: OverviewUser; plans: readonly Plan[] }
   </section>)}</div>;
 }
 
-export function AdminUsers({ users, plans, refresh, onToast }: { users: readonly OverviewUser[]; plans: readonly Plan[]; refresh: () => void; onToast: (message: string) => void }) {
+export function AdminUsers({ plans, refresh, refreshVersion, onToast }: { plans: readonly Plan[]; refresh: () => void; refreshVersion: number; onToast: (message: string) => void }) {
+  const [users, setUsers] = useState<OverviewUser[]>([]);
+  const [pageInfo, setPageInfo] = useState<CollectionPageInfo | null>(null);
+  const [loadingPage, setLoadingPage] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [query, setQuery] = useState("");
   const [plan, setPlan] = useState("all");
   const [sort, setSort] = useState("newest");
@@ -41,6 +47,22 @@ export function AdminUsers({ users, plans, refresh, onToast }: { users: readonly
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingPage(true);
+    setUsers([]);
+    setPageInfo(null);
+    setError("");
+    void apiJson<{ items?: OverviewUser[]; users: OverviewUser[]; pageInfo: CollectionPageInfo }>("/api/v1/admin/users?limit=25", { cache: "no-store" }).then((result) => {
+      if (cancelled) return;
+      setLoadingPage(false);
+      if (!result.ok) { setError(errorText(result.data, "The user list could not be loaded.")); return; }
+      setUsers(result.data.items ?? result.data.users);
+      setPageInfo(result.data.pageInfo);
+      setError("");
+    });
+    return () => { cancelled = true; };
+  }, [refreshVersion]);
   const needle = query.trim().toLowerCase();
   const shown = users.filter((user) => (plan === "all" || user.plan === plan) && (nameOf(user) + " " + user.email).toLowerCase().includes(needle))
     .sort((a,b) => sort === "az" ? nameOf(a).localeCompare(nameOf(b)) : sort === "oldest" ? a.memberSince.localeCompare(b.memberSince) : b.memberSince.localeCompare(a.memberSince));
@@ -67,6 +89,24 @@ export function AdminUsers({ users, plans, refresh, onToast }: { users: readonly
     refresh();
   }
 
+  async function loadMore() {
+    if (!pageInfo?.hasNextPage || loadingMoreRef.current || !pageInfo.nextCursor) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError("");
+    const query = new URLSearchParams({ limit: String(pageInfo.limit), cursor: pageInfo.nextCursor });
+    const result = await apiJson<{ items?: OverviewUser[]; users: OverviewUser[]; pageInfo: CollectionPageInfo }>(`/api/v1/admin/users?${query}`, { cache: "no-store" });
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (!result.ok) { setError(errorText(result.data, "More users could not be loaded.")); return; }
+    const next = result.data.items ?? result.data.users;
+    setUsers((current) => {
+      const seen = new Set(current.map((user) => user.id));
+      return [...current, ...next.filter((user) => !seen.has(user.id))];
+    });
+    setPageInfo(result.data.pageInfo);
+  }
+
   function confirmAccount(user: OverviewUser, acct: AccountState, label: string) {
     hideMenuFor(user.id); setError(""); setPending({ kind: "account", user, acct, label });
   }
@@ -76,6 +116,10 @@ export function AdminUsers({ users, plans, refresh, onToast }: { users: readonly
   return <>
     <header className={styles.head + " " + styles.userHead}><div><h2>Users</h2><p>First &amp; last name, member since and plan for every user. Change a plan right in the list, manage the account from the ⋯ menu, or tap a row for the full preview.</p></div>
       <div className={styles.actions}><CsvButton users={users} plans={plans} short /><Count n={shown.length} noun="user" /></div></header>
+    {pageInfo?.hasNextPage && <p className="note">Search, sorting and export cover the {users.length.toLocaleString("en-IN")} loaded accounts. Load more to include older accounts.</p>}
+    {error && <p className="banner" data-tone="bad" role="alert">{error}</p>}
+    {loadingPage && <p role="status">Loading users…</p>}
+    {!loadingPage && !users.length && !error && <p className="note">No accounts found.</p>}
     <div className={styles.toolbar}><Search label="Search users" hint="Search users by name or email…" value={query} onChange={setQuery} />
       <label className={styles.select}>Plan<select aria-label="Filter users by plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
         <option value="all">All plans</option>{plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></label>
@@ -126,6 +170,9 @@ export function AdminUsers({ users, plans, refresh, onToast }: { users: readonly
         </div>
       </div>;
     })}
+    {pageInfo?.hasNextPage && <button type="button" className="btn secondary" onClick={() => void loadMore()} disabled={loadingMore}>
+      {loadingMore ? "Loading…" : "Load more users"}
+    </button>}
     {!shown.length && <Empty title={users.length ? "No users match" : "No accounts yet"}>{users.length ? "Try a different name, email or plan filter." : "People appear here after they save a profile."}</Empty>}
     {pending && <AdminDialog title={pending.label + "?"} busy={busy} onClose={() => setPending(null)}>
       <p>{pending.kind === "delete"

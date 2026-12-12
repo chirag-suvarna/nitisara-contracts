@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { defineConfig } from "@playwright/test";
+import playwrightDistDirectory from "./scripts/playwright-dist.cjs";
 
 const baseURL = "http://127.0.0.1:3141";
 const distPrefix = process.env.NEXT_DIST_DIR;
@@ -15,17 +16,19 @@ const appEnv = Object.fromEntries(
 export default defineConfig({
   testDir: "./tests/e2e",
   outputDir: join(tmpdir(), "contractgenerate-playwright-e2e"),
+  globalTeardown: resolve(process.cwd(), "scripts/clean-playwright-types.mjs"),
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL, trace: "retain-on-failure" },
   webServer: {
-    command: "node scripts/clear-playwright-dist.mjs && npm run dev -- --hostname 127.0.0.1 --port 3141",
+    command: "node scripts/clear-playwright-dist.mjs && pnpm dev --hostname 127.0.0.1 --port 3141",
     url: `${baseURL}/api/health`,
     env: {
       ...appEnv,
       NODE_ENV: "test",
+      NITISARA_CATALOG_FIXTURES: "1",
       NODE_PATH: join(process.cwd(), "node_modules"),
-      NEXT_DIST_DIR: distPrefix ? `${distPrefix.replace(/[\\/]+$/, "")}-e2e` : ".next-playwright-e2e",
+      NEXT_DIST_DIR: playwrightDistDirectory(distPrefix, "e2e"),
       NEXT_TELEMETRY_DISABLED: "1",
     },
     reuseExistingServer: false,

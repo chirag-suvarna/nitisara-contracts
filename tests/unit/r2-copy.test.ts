@@ -22,6 +22,11 @@ test("R2 target preflight accepts a 404 only from HeadBucket, not the emptiness 
     inspectR2Target(async () => undefined, async () => { throw notFound; }),
     (error) => error === notFound,
   );
+
+  await assert.rejects(
+    inspectR2Target(async () => { throw new Error("provider detail"); }, async () => false),
+    { message: "target R2 bucket cannot be checked; no objects were copied" },
+  );
 });
 
 test("R2 migration defaults to bounded connection and rejecting request timeouts", () => {

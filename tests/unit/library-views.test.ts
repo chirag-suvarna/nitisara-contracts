@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { PublicContract } from "../../src/lib/contracts/records";
+import type { ContractListItem } from "../../src/lib/contracts/records";
 import { filterTemplates } from "../../src/lib/contracts/catalog";
 import { filterDoneContracts, filterReviewContracts } from "../../src/components/product/library-filters";
+import { CONTRACT_LIST_PROJECTION, contractListItemFromRow } from "../../src/lib/mongo/contract-list";
 
 function makeContract(input: {
   id: string;
@@ -13,7 +14,7 @@ function makeContract(input: {
   sender: { first: string; last: string; email: string; phone: string };
   pa: string;
   pb: string;
-}): PublicContract {
+}): ContractListItem {
   return {
     id: input.id,
     title: input.title,
@@ -22,26 +23,16 @@ function makeContract(input: {
     createdAt: input.createdAt,
     pa: input.pa,
     pb: input.pb,
-    date: "2026-11-01",
-    term: "12 months",
-    amount: "1000",
     city: "Mumbai",
     extra: "Local reference",
-    notes: "",
-    opts: { conf: true, term: true, disp: true },
-    custom: {},
-    sections: [],
-    reviewed: null,
     review: {
       status: input.status,
       requestedAt: input.status === "none" ? null : input.createdAt,
       reviewedAt: input.status === "reviewed" ? input.createdAt : null,
-      draft: [],
-      reviewed: [],
-      note: "",
       sender: input.sender,
+      ...(input.status === "reviewed" ? { publishedAt: input.createdAt } : {}),
     },
-    fileStored: true,
+    hasReviewed: input.status === "reviewed",
   };
 }
 
@@ -127,4 +118,23 @@ test("Review inbox searches sender details, filters status, and sorts pending su
     "contract-pending", "contract-reviewed",
   ]);
   assert.deepEqual(filterReviewContracts(contracts, "northwind", "all", "newest").map(({ id }) => id), ["contract-pending"]);
+});
+
+test("contract list rows stay compact and omit saved document contents", () => {
+  assert.deepEqual(Object.keys(CONTRACT_LIST_PROJECTION).sort(), [
+    "_id", "city", "createdAt", "extra", "pa", "pb", "review.publishedAt", "review.requestedAt",
+    "review.reviewedAt", "review.sender", "review.status", "templateId", "templateName", "title",
+  ]);
+  const item = contractListItemFromRow({
+    _id: "contract-1", title: "Agreement", templateId: "nda", templateName: "NDA", createdAt: "2026-11-01",
+    pa: "A", pb: "B", city: "Mumbai", extra: "reference",
+    notes: "must not be projected", custom: { private: "must not be projected" }, sections: [{ h: "Private", p: "Document wording" }],
+    review: { status: "reviewed", requestedAt: "2026-10-01", reviewedAt: "2026-11-01", publishedAt: "2026-11-01", reviewed: [{ h: "Private", p: "Document wording" }] },
+  });
+  assert.equal(item.hasReviewed, true);
+  assert.equal(item.review.status, "reviewed");
+  assert.equal("sections" in item, false);
+  assert.equal("custom" in item, false);
+  assert.equal("notes" in item, false);
+  assert.equal("reviewed" in item.review, false);
 });

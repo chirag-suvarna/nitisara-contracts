@@ -26,7 +26,7 @@ export function AdminPanel({ view, store, plans, onPlans, onToast, onNavigate, o
   const refresh = useCallback(() => setGeneration((value) => value + 1), []);
 
   useEffect(() => {
-    if (store !== "ready") return;
+    if (store !== "ready" || view === "admin-users" || view === "admin-access" || view === "admin-contracts" || view === "admin-reviews") return;
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: "no-store" } as const;
     async function read() {
@@ -50,7 +50,7 @@ export function AdminPanel({ view, store, plans, onPlans, onToast, onNavigate, o
   }, [store, generation, view, onPlans]);
 
   const r = data?.report;
-  const freeWithoutContracts = data?.users.filter((user) => user.plan === "free" && !user.contracts).length ?? 0;
+  const freeWithoutContracts = data?.report.neverGenerated ?? 0;
   const stats = [
     { label: "Total users", value: r?.total, note: r ? `${r.growth.last12} ${r.growth.last12 === 1 ? "account" : "accounts"} joined in the last 12 months` : "Registered accounts", detail: r ? r.growth.last90 ? `+${r.growth.last90} in last 90 days` : "No new sign-ups in 90 days" : "", icon: "users", to: "admin-users", progress: r ? ovPct(r.growth.last12, r.total) : 0, color: "var(--accent)" },
     { label: "Pro users", value: r?.proCount, note: r?.total ? `${ovPct(r.proCount, r.total)}% of all users · paid plans` : "On Pro / Pro Yearly", detail: r ? `${ovPct(r.proCount, r.total)}% conversion` : "", icon: "plans", to: "admin-plans", progress: r ? ovPct(r.proCount, r.total) : 0, color: "var(--green)" },
@@ -74,11 +74,10 @@ export function AdminPanel({ view, store, plans, onPlans, onToast, onNavigate, o
       </div>
       <div className={styles.pane}>
         {unavailable && <p role="alert" className="banner" data-tone="bad">{unavailable} {store === "ready" && <button type="button" onClick={refresh}>Try again</button>}</p>}
-        {data?.truncated && <p className="note">The dashboard and CSV include the first {data.users.length.toLocaleString("en-IN")} accounts.</p>}
-        {view === "admin-access" ? <AdminAccess /> : view === "admin-contracts" || view === "admin-reviews" ? children : !data || unavailable ? (!unavailable && <p role="status">Loading admin panel…</p>) :
+        {view === "admin-access" ? <AdminAccess /> : view === "admin-contracts" || view === "admin-reviews" ? children :
+          view === "admin-users" ? <AdminUsers plans={plans} refresh={refresh} refreshVersion={generation} onToast={onToast} /> : !data || unavailable ? (!unavailable && <p role="status">Loading admin panel…</p>) :
           view === "admin-overview" ? <AdminAnalytics data={data} plans={plans} promos={promos} onBrowse={onBrowse}
             onNavigate={(to) => { setPromoTab(to === "promos"); onNavigate(to === "users" ? "admin-users" : "admin-plans"); }} /> :
-          view === "admin-users" ? <AdminUsers users={data.users} plans={plans} refresh={refresh} onToast={onToast} /> :
           view === "admin-plans" ? <AdminCatalogue plans={plans} promos={promos} usage={data.report.byPlan} onPlans={onPlans}
             onPromos={setPromos} onToast={onToast} promoTab={promoTab} onTab={setPromoTab} refresh={refresh} /> :
           null}

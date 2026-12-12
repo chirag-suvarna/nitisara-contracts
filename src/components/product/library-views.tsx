@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { templateById } from "@/lib/contracts/catalog";
-import type { PublicContract } from "@/lib/contracts/records";
+import { contractListItem, type CollectionPageInfo, type ContractListItem, type PublicContract } from "@/lib/contracts/records";
 import type { ContractTemplate } from "@/lib/contracts/types";
 import { ownerReview } from "@/lib/contracts/review";
 import { documentForSavedContract } from "@/lib/contracts/saved-input";
@@ -24,9 +24,9 @@ const AdvisorEditor = dynamic(() => import("./advisor-editor").then((module) => 
   loading: () => <EditorLoadingSkeleton label="Opening the document editor" />,
 });
 type Version = "original" | "reviewed";
-const parties = (contract: PublicContract) => (contract.pa || "Party A") + " ↔ " + (contract.pb || "Party B");
+const parties = (contract: Pick<ContractListItem, "pa" | "pb">) => (contract.pa || "Party A") + " ↔ " + (contract.pb || "Party B");
 
-function Download({ contract, version = "original", menu = false, generatorStyle = false, compact = false }: { contract: PublicContract; version?: Version; menu?: boolean; generatorStyle?: boolean; compact?: boolean }) {
+function Download({ contract, version = "original", menu = false, generatorStyle = false, compact = false }: { contract: Pick<PublicContract, "id" | "title">; version?: Version; menu?: boolean; generatorStyle?: boolean; compact?: boolean }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -69,20 +69,23 @@ function EmptyState({ review, onAction }: { review?: boolean; onAction: () => vo
   );
 }
 
-function initials(contract: PublicContract): string {
+function initials(contract: ContractListItem): string {
   const sender = contract.review.sender;
   const name = [sender?.first, sender?.last].filter((part) => part?.trim()).join(" ") || contract.pa;
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "?";
 }
 
 type Preview = { id: string } | null;
-export function DoneView({ contracts, catalog, plain, accountKnown, canOpenReview, onRequestReview, onBrowse, onOpenReview }: {
-  contracts: readonly PublicContract[];
+export function DoneView({ contracts, catalog, plain, accountKnown, canOpenReview, hasNextPage, loadingMore, onLoadMore, onRequestReview, onBrowse, onOpenReview }: {
+  contracts: readonly ContractListItem[];
   catalog: readonly ContractTemplate[];
   plain: boolean;
   accountKnown: boolean;
   canOpenReview: boolean;
-  onRequestReview: (contract: PublicContract) => void;
+  hasNextPage: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+  onRequestReview: (contract: ContractListItem) => void;
   onBrowse: () => void;
   onOpenReview: (id: string) => void;
 }) {
@@ -131,6 +134,7 @@ export function DoneView({ contracts, catalog, plain, accountKnown, canOpenRevie
         <h3>No contracts match that.</h3><p>Try a shorter word, or clear the search.</p>
         <button className={styles.dark} type="button" onClick={() => { setQuery(""); search.current?.focus(); }}>Clear search</button>
       </div>}
+      {hasNextPage && contracts.length > 0 && <p className="note">Search and sorting cover {contracts.length.toLocaleString("en-IN")} loaded contracts. Load more to include older saved contracts.</p>}
       <div className={styles.cards}>
         {visibleContracts.map((contract) => {
           const template = templateById(contract.templateId, catalog);
@@ -148,7 +152,7 @@ export function DoneView({ contracts, catalog, plain, accountKnown, canOpenRevie
                 <div className={styles.cardActions}>
                   <Download contract={contract} menu compact />
                   <span className={styles.actionSpacer} aria-hidden="true" />
-                  {contract.reviewed?.length ? <button className={styles.iconButton} type="button" title="Compare versions"
+                  {contract.hasReviewed ? <button className={styles.iconButton} type="button" title="Compare versions"
                     aria-label={`Compare versions of ${contract.title}`} onClick={() => setPreview({ id: contract.id })}><Icon name="compare" /></button> : null}
                   {review.status === "none" ? <button className={styles.iconButton} type="button" title="Request advisor review"
                     aria-label={`Request advisor review for ${contract.title}`} onClick={() => onRequestReview(contract)}><Icon name="send" /></button> : null}
@@ -160,21 +164,40 @@ export function DoneView({ contracts, catalog, plain, accountKnown, canOpenRevie
           );
         })}
       </div>
-      <SavedPreview contract={contracts.find((item) => item.id === preview?.id)} catalog={catalog} plain={plain} onClose={() => setPreview(null)} />
+      {hasNextPage && <button type="button" className="btn secondary" onClick={onLoadMore} disabled={loadingMore}>
+        {loadingMore ? "Loading…" : "Load more saved contracts"}
+      </button>}
+      <SavedPreview contractId={preview?.id} catalog={catalog} plain={plain} onClose={() => setPreview(null)} />
     </section>
   );
 }
 
-function SavedPreview({ contract, catalog, plain, onClose }: { contract?: PublicContract; catalog: readonly ContractTemplate[]; plain: boolean; onClose: () => void }) {
-  const ref = useModal(Boolean(contract));
+function SavedPreview({ contractId, catalog, plain, onClose }: { contractId?: string; catalog: readonly ContractTemplate[]; plain: boolean; onClose: () => void }) {
+  const ref = useModal(Boolean(contractId));
+  const [contract, setContract] = useState<PublicContract | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [version, setVersion] = useState<Version>("original");
-  useEffect(() => { setVersion("original"); }, [contract?.id]);
+  useEffect(() => {
+    setContract(null);
+    setLoadError("");
+    setVersion("original");
+    if (!contractId) return;
+    const controller = new AbortController();
+    void apiJson<{ contract: PublicContract }>(`/api/v1/contracts?contractId=${encodeURIComponent(contractId)}`, { signal: controller.signal, cache: "no-store" }).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.ok) setContract(result.data.contract);
+      else setLoadError("This saved contract could not be opened. Close the preview and try again.");
+    });
+    return () => controller.abort();
+  }, [contractId]);
   const original = contract && documentForSavedContract(contract, "original", catalog);
   const reviewed = contract?.reviewed?.length ? documentForSavedContract(contract, "reviewed", catalog) : null;
   const activeVersion: Version = version === "reviewed" && reviewed ? "reviewed" : "original";
   const activeDocument = activeVersion === "reviewed" ? reviewed : original;
   return (
     <dialog ref={ref} className={"sheet " + styles.dialog} aria-labelledby="saved-preview-title" closedby="any" data-dismiss="any" onClose={onClose}>
+      {contractId && !contract && !loadError && <p role="status">Loading saved contract…</p>}
+      {loadError && <p role="alert" className="banner" data-tone="bad">{loadError}</p>}
       {contract && original && <>
         <header className={styles.previewHead}><div><h2 id="saved-preview-title">{contract.title}</h2><p>{parties(contract)} · {original.tpl.cat}</p></div>
           <button type="button" className={styles.close} onClick={() => ref.current?.close()} aria-label="Close preview"><Icon name="close" /></button></header>
@@ -214,9 +237,16 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
   onDirtyChange?: (dirty: boolean) => void;
   onPendingChange?: (pending: number) => void;
 }) {
-  const [remote, setRemote] = useState<PublicContract[] | null>(null);
+  const [remote, setRemote] = useState<ContractListItem[] | null>(null);
+  const [active, setActive] = useState<PublicContract | null>(null);
+  const [activeError, setActiveError] = useState("");
+  const [activeGeneration, setActiveGeneration] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [truncated, setTruncated] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [pageInfo, setPageInfo] = useState<CollectionPageInfo | null>(null);
+  const [serverPendingCount, setServerPendingCount] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [selected, setSelected] = useState(initialSelection);
   const [refresh, setRefresh] = useState(0);
   const [query, setQuery] = useState("");
@@ -237,25 +267,60 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    void apiJson<{ contracts: PublicContract[]; truncated: boolean }>("/api/v1/contracts/review", { signal: controller.signal, cache: "no-store" }).then((result) => {
+    void apiJson<{ items?: ContractListItem[]; contracts: ContractListItem[]; pageInfo: CollectionPageInfo; pendingCount?: number }>("/api/v1/contracts/review?limit=25", { signal: controller.signal, cache: "no-store" }).then((result) => {
       if (controller.signal.aborted) return;
       setFailed(!result.ok);
-      if (result.ok) { setRemote(result.data.contracts); setTruncated(result.data.truncated); }
+      if (result.ok) {
+        setRemote(result.data.items ?? result.data.contracts);
+        setPageInfo(result.data.pageInfo);
+        setServerPendingCount(typeof result.data.pendingCount === "number" ? result.data.pendingCount : null);
+      }
     });
     return () => controller.abort();
   }, [refresh]);
 
+  async function loadMore() {
+    const cursor = pageInfo?.nextCursor;
+    if (!cursor || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadError("");
+    const query = new URLSearchParams({ limit: String(pageInfo.limit), cursor });
+    const result = await apiJson<{ items?: ContractListItem[]; contracts: ContractListItem[]; pageInfo: CollectionPageInfo }>(`/api/v1/contracts/review?${query}`, { cache: "no-store" });
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (!result.ok) { setLoadError("More submissions could not be loaded. Try again."); return; }
+    const next = result.data.items ?? result.data.contracts;
+    setRemote((current) => {
+      const seen = new Set((current ?? []).map((item) => item.id));
+      return [...(current ?? []), ...next.filter((item) => !seen.has(item.id))];
+    });
+    setPageInfo(result.data.pageInfo);
+  }
+
   const queue = useMemo(() => filterReviewContracts(remote ?? [], "", "all", "pending"), [remote]);
   const visibleQueue = useMemo(() => filterReviewContracts(queue, query, filter, sort), [queue, query, filter, sort]);
   const pending = queue.filter((item) => item.review.status === "pending").length;
-  useEffect(() => { onPendingChange?.(pending); }, [onPendingChange, pending]);
+  useEffect(() => { onPendingChange?.(serverPendingCount ?? pending); }, [onPendingChange, pending, serverPendingCount]);
   useEffect(() => {
     if (!remote) return;
     if (queue.length === 0) { setSelected(null); return; }
     if (selected && queue.some((item) => item.id === selected)) return;
     setSelected(queue[0]?.id ?? null);
   }, [remote, queue, selected]);
-  const active = queue.find((item) => item.id === selected);
+  const activeSummary = queue.find((item) => item.id === selected);
+  useEffect(() => {
+    setActive(null);
+    setActiveError("");
+    if (!activeSummary) return;
+    const controller = new AbortController();
+    void apiJson<{ contract: PublicContract }>(`/api/v1/contracts/review?contractId=${encodeURIComponent(activeSummary.id)}`, { signal: controller.signal, cache: "no-store" }).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.ok) setActive(result.data.contract);
+      else setActiveError("The selected submission could not be opened. Choose it again to retry.");
+    });
+    return () => controller.abort();
+  }, [activeSummary?.id, activeGeneration]);
   const loading = !remote && !failed;
   const unavailable = failed;
   const reviewedCount = queue.length - pending;
@@ -297,7 +362,8 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
           </div>
           {unavailable && <p className="banner" role="alert">The review queue could not be loaded.</p>}
           {!loading && !unavailable && !queue.length && <EmptyState review onAction={onDone} />}
-          {truncated && <p className={styles.queueHint}>Showing the 200 most recent submissions.</p>}
+          {pageInfo?.hasNextPage && <p className={styles.queueHint}>Search covers loaded submissions. Load more to include older requests.</p>}
+          {loadError && <p className="banner" data-tone="bad" role="alert">{loadError}</p>}
           {!loading && !unavailable && queue.length > 0 && visibleQueue.length === 0 && <div className={styles.queueEmpty}>
             <strong>No matches</strong><span>Nothing matches {query.trim() ? `“${query.trim()}”` : "in this filter"}.</span>
             <button type="button" className="btn secondary" onClick={() => { setQuery(""); setFilter("all"); search.current?.focus(); }}>Clear search and filter</button>
@@ -316,13 +382,18 @@ export function ReviewView({ onUpdated, onToast, onDone, initialSelection, onDir
               </button>;
             })}
           </div>
+          {pageInfo?.hasNextPage && <button type="button" className={"btn secondary " + styles.refresh} onClick={() => void loadMore()} disabled={loadingMore}>
+            {loadingMore ? "Loading…" : "Load more submissions"}
+          </button>}
           {queue.length > 0 && <p className={styles.queueShowing} aria-live="polite">Showing {visibleQueue.length} of {queue.length}</p>}
           {failed && <button type="button" className={"btn secondary " + styles.refresh} onClick={() => {
             if (mayLeave()) { onDirty(false); setFailed(false); setRemote(null); setRefresh((n) => n + 1); }
           }}>Refresh queue</button>}
         </section>
         {active ? <AdvisorEditor key={active.id} contract={active} category={templateById(active.templateId, catalog).cat} onDirty={onDirty} onToast={onToast}
-          onUpdated={(next) => { setRemote((items) => (items ?? []).map((item) => item.id === next.id ? next : item)); onUpdated({ ...next, review: ownerReview(next.review) }); }} /> :
+          onUpdated={(next) => { setRemote((items) => (items ?? []).map((item) => item.id === next.id ? contractListItem(next) : item)); setActive(next); onUpdated({ ...next, review: ownerReview(next.review) }); }} /> :
+          activeSummary && !activeError ? <EditorLoadingSkeleton label="Opening the submission" /> :
+          activeError ? <div className={styles.pick} role="alert"><span>{activeError}</span><button className="btn secondary" type="button" onClick={() => setActiveGeneration((value) => value + 1)}>Retry</button></div> :
           queue.length > 0 && <div className={styles.pick}><span className={styles.pickIcon}><Icon name="review" /></span><strong>Choose a contract to review</strong><span>Select a request from the inbox to read the document and start editing.</span></div>}
       </div>
     </section>

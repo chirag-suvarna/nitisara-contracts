@@ -1,13 +1,29 @@
 import { safeId } from "@/lib/contracts/access";
 import { supabaseAdminProps } from "@/lib/config/server-props";
 import { readAccountPatch, readAdminPlanPatch, readAdminUserDeletion } from "@/lib/contracts/input";
-import { openProduct, productJson } from "@/lib/http/gated";
+import { openProduct, openProductGet, productJson } from "@/lib/http/gated";
 import { adminOrResponse } from "@/lib/http/product-auth";
+import { adminUsersScope, readPageRequest } from "@/lib/mongo/pagination";
 import { processDeletion, queueDeletion } from "@/lib/mongo/account-deletion";
-import { setAccount, setAccountPlan, storeConfigured } from "@/lib/mongo/store";
+import { listAdminUsers, setAccount, setAccountPlan, storeConfigured } from "@/lib/mongo/store";
+import { markOverviewViewer } from "@/lib/contracts/overview";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  const opened = await openProductGet(request);
+  if (!opened.ok) return opened.response;
+  const session = await adminOrResponse(opened.headers);
+  if (!session.ok) return session.response;
+  const page = readPageRequest(new URL(request.url).searchParams, adminUsersScope);
+  if (!page.ok) return productJson({ error: page.error }, 400, opened.headers);
+  if (!storeConfigured()) return productJson({ error: "store_unavailable" }, 503, opened.headers);
+  const listed = await listAdminUsers(page.page, new Date());
+  if (!listed.ok) return productJson({ error: listed.error }, 503, opened.headers);
+  const users = markOverviewViewer(listed.users, session.user.id);
+  return productJson({ items: users, users, pageInfo: listed.pageInfo }, 200, opened.headers);
+}
 
 export async function PATCH(request: Request) {
   const opened = await openProduct(request);

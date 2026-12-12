@@ -2,6 +2,7 @@ import { safeId } from "@/lib/contracts/access";
 import { templateDecision } from "@/lib/contracts/flows";
 import { openProduct, openProductGet, productJson } from "@/lib/http/gated";
 import { sessionOrResponse } from "@/lib/http/product-auth";
+import { ownerTemplatesScope, readPageRequest } from "@/lib/mongo/pagination";
 import { deleteTemplate, listTemplates, saveTemplate, storeConfigured } from "@/lib/mongo/store";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,12 @@ export async function GET(request: Request) {
   if (!opened.ok) return opened.response;
   const session = await sessionOrResponse(opened.headers);
   if (!session.ok) return session.response;
+  const page = readPageRequest(new URL(request.url).searchParams, ownerTemplatesScope(session.user.id));
+  if (!page.ok) return productJson({ error: page.error }, 400, opened.headers);
   if (!storeConfigured()) return unavailable(opened.headers);
-  const listed = await listTemplates(session.user.id);
+  const listed = await listTemplates(session.user.id, page.page);
   if (!listed.ok) return unavailable(opened.headers);
-  return productJson({ templates: listed.templates, truncated: listed.truncated }, 200, opened.headers);
+  return productJson({ items: listed.templates, templates: listed.templates, truncated: listed.truncated, pageInfo: listed.pageInfo }, 200, opened.headers);
 }
 
 export async function POST(request: Request) {

@@ -1,29 +1,47 @@
 #!/usr/bin/env bash
 # Final check: Node unit and edge tests, Vitest stress and load, the email script refusal, and Go tests.
-# npm test already runs Vitest. perf runs Vitest alone and is not part of all.
+# pnpm test already runs Vitest. perf runs Vitest alone and is not part of all.
 # The email step unsets send configuration and passes no flags, so it exits before the network.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
+runtime_prefix=()
+if command -v mise >/dev/null 2>&1 && MISE_AUTO_INSTALL=0 mise exec node@22.18.0 -- node --version >/dev/null 2>&1; then
+  runtime_prefix=(env MISE_AUTO_INSTALL=0 mise exec node@22.18.0 --)
+fi
+pnpm_cmd=("${runtime_prefix[@]}" pnpm)
+node_version="$("${runtime_prefix[@]}" node --version)"
+if [[ ! "$node_version" =~ ^v22\.([0-9]+)\.([0-9]+)$ ]] || (( BASH_REMATCH[1] < 18 )); then
+  echo "Node.js 22.18.0 or newer on the Node 22 line is required; select the repository runtime and retry." >&2
+  exit 1
+fi
+expected_pnpm="$("${runtime_prefix[@]}" node -e 'process.stdout.write(require("./package.json").packageManager?.replace(/^pnpm@/, "") ?? "")')"
+actual_pnpm="$("${pnpm_cmd[@]}" --version)"
+if [[ "$actual_pnpm" != "$expected_pnpm" ]]; then
+  echo "pnpm does not match the packageManager pin in package.json." >&2
+  exit 1
+fi
+echo "runtime: Node ${node_version#v}; pnpm ${actual_pnpm}"
+
 mode="${1:-all}"
 
 run_node() {
   echo "node unit, edge, stress, and load tests"
-  npm test
+  "${pnpm_cmd[@]}" test
 }
 
 run_perf() {
   echo "vitest stress and load"
-  npm run test:perf
+  "${pnpm_cmd[@]}" test:perf
 }
 
 run_email() {
   echo "email script refuses before any send"
   local email_output email_status
   set +e
-  email_output="$(env -u RESEND_FROM -u RESEND_API_KEY -u RESEND_TEMPLATE_ID -u NEXT_PUBLIC_SITE_URL npx --no-install tsx scripts/send-email.ts 2>&1)"
+  email_output="$(env -u RESEND_FROM -u RESEND_API_KEY -u RESEND_TEMPLATE_ID -u NEXT_PUBLIC_SITE_URL "${pnpm_cmd[@]}" exec tsx scripts/send-email.ts 2>&1)"
   email_status=$?
   set -e
   printf '%s\n' "$email_output"

@@ -8,6 +8,7 @@ import {
   collectionOptionsForMongoImport,
   copyMongoDocuments,
   indexOptionsForMongoImport,
+  MongoMigrationDataError,
   supportsMongoMigrationCollection,
   supportsMongoMigrationCollections,
   supportsMongoMigrationTopology,
@@ -53,7 +54,11 @@ async function rejectRawMongoDocument(raw: Buffer, reason: RegExp): Promise<void
     async countDocuments() { return 0; },
   };
 
-  await assert.rejects(copyMongoDocuments(source, target), reason);
+  await assert.rejects(copyMongoDocuments(source, target), (error: unknown) => {
+    assert.ok(error instanceof MongoMigrationDataError);
+    assert.match(error.message, reason);
+    return true;
+  });
   assert.equal(inserted, false);
 }
 
@@ -292,6 +297,113 @@ test("Mongo migration rejects malformed and unsupported raw BSON before deserial
   await rejectRawMongoDocument(unterminatedString, /malformed BSON/);
   await rejectRawMongoDocument(unterminatedDocument, /malformed BSON/);
   await rejectRawMongoDocument(unsupportedType, /unsupported BSON types/);
+});
+
+test("Mongo migration rejects malformed BSON element boundaries before copying", async () => {
+  const zeroLength = Buffer.alloc(4);
+  const shortDocument = Buffer.alloc(4);
+  shortDocument.writeInt32LE(4, 0);
+  const negativeBinaryLength = Buffer.alloc(5);
+  negativeBinaryLength.writeInt32LE(-1, 0);
+  const tooShortCodeScope = Buffer.alloc(4);
+  tooShortCodeScope.writeInt32LE(13, 0);
+
+  const malformedDocuments = [
+    rawBsonDocument(Buffer.concat([Buffer.from([0x0a]), Buffer.from("unterminated-key")])),
+    rawBsonDocument(Buffer.concat([Buffer.from([0x02]), Buffer.from("text\0"), zeroLength])),
+    rawBsonDocument(Buffer.concat([Buffer.from([0x03]), Buffer.from("nested\0"), shortDocument])),
+    rawBsonDocument(Buffer.concat([Buffer.from([0x05]), Buffer.from("binary\0"), negativeBinaryLength])),
+    rawBsonDocument(Buffer.concat([Buffer.from([0x0f]), Buffer.from("scoped\0"), tooShortCodeScope, rawBsonString(""), rawBsonDocument(Buffer.alloc(0))])),
+  ];
+
+  for (const raw of malformedDocuments) {
+    await rejectRawMongoDocument(raw, /malformed BSON/);
+  }
+});
+
+test("Mongo migration rejects negative binary lengths before lossy BSON decoding", async () => {
+  const raw = rawBsonDocument(Buffer.concat([
+    Buffer.from([0x05]), Buffer.from("broken\0"),
+    Buffer.from([0xff, 0xff, 0xff, 0xff, 0x0a]),
+    Buffer.from([0x0a]), Buffer.from("next\0"),
+  ]));
+  const source = {
+    find: (_filter: Document) => ({ batchSize: () => ({ async *[Symbol.asyncIterator]() { yield raw; } }) }),
+  };
+  const target = { async insertMany() {}, async countDocuments() { return 0; } };
+  await assert.rejects(copyMongoDocuments(source, target), (error: unknown) =>
+    error instanceof MongoMigrationDataError && /malformed BSON/.test(error.message));
+});
+
+test("Mongo migration accepts raw BSON boundaries for empty values and supported BSON types", async () => {
+  const code = rawBsonString("");
+  const emptyScope = rawBsonDocument(Buffer.alloc(0));
+  const scopeLength = Buffer.alloc(4);
+  scopeLength.writeInt32LE(4 + code.length + emptyScope.length, 0);
+  const minimumCodeScope = Buffer.concat([scopeLength, code, emptyScope]);
+  assert.equal(minimumCodeScope.length, 14);
+
+  const document = {
+    emptyString: "",
+    emptyObject: {},
+    emptyArray: [],
+    nested: { ok: true },
+    array: [{ count: new Int32(1) }],
+    binary: new Binary(Buffer.from([0, 1, 2])),
+    emptyBinary: new Binary(Buffer.alloc(0)),
+    objectId: new ObjectId(),
+    bool: true,
+    date: new Date(0),
+    number: new Double(1.5),
+    long: Long.fromNumber(2_147_483_648),
+    decimal: Decimal128.fromString("1.25"),
+    regex: new BSONRegExp("word", "i"),
+    min: new MinKey(),
+    max: new MaxKey(),
+    code: new Code("", {}),
+  };
+  const stored: Document[] = [];
+  const serialized = BSON.serialize(document);
+  const explicitScopeElement = Buffer.concat([
+    Buffer.from([0x0f]), Buffer.from("minimumCodeScope\0"), minimumCodeScope,
+  ]);
+  const raw = rawBsonDocument(Buffer.concat([serialized.subarray(4, serialized.length - 1), explicitScopeElement]));
+  const source = {
+    find: (_filter: Document, options: { raw?: boolean }) => {
+      assert.equal(options.raw, true);
+      return { batchSize: () => ({ async *[Symbol.asyncIterator]() { yield raw; } }) };
+    },
+  };
+  const target = {
+    async insertMany(documents: Document[]) { stored.push(...documents); },
+    async countDocuments() { return stored.length; },
+  };
+
+  assert.deepEqual(await copyMongoDocuments(source, target), { copiedCount: 1, targetCount: 1 });
+  assert.equal(stored[0]?.emptyString, "");
+  assert.deepEqual(stored[0]?.emptyObject, {});
+  assert.deepEqual(stored[0]?.emptyArray, []);
+  assert.ok(stored[0]?.binary instanceof Binary);
+  assert.ok(stored[0]?.emptyBinary instanceof Binary);
+  assert.ok(stored[0]?.long instanceof Long);
+  assert.ok(stored[0]?.code instanceof Code);
+});
+
+test("Mongo migration rejects a code scope without room for its embedded BSON document", async () => {
+  const codeWithNoScopeDocument = Buffer.alloc(14);
+  codeWithNoScopeDocument.writeInt32LE(14, 0);
+  codeWithNoScopeDocument.writeInt32LE(6, 4);
+  codeWithNoScopeDocument.write("abcde", 8, "ascii");
+  codeWithNoScopeDocument[13] = 0;
+  const malformed = rawBsonDocument(Buffer.concat([
+    Buffer.from([0x0f]), Buffer.from("code\0"), codeWithNoScopeDocument,
+  ]));
+  const source = {
+    find: (_filter: Document) => ({ batchSize: () => ({ async *[Symbol.asyncIterator]() { yield malformed; } }) }),
+  };
+  const target = { async insertMany() {}, async countDocuments() { return 0; } };
+  await assert.rejects(copyMongoDocuments(source, target), (error: unknown) =>
+    error instanceof MongoMigrationDataError && /malformed BSON/.test(error.message));
 });
 
 test("Mongo migration rejects DBPointer values inside arrays and JavaScript scopes", async () => {

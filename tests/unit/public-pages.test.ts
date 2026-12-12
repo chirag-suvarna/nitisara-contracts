@@ -8,7 +8,10 @@ import {
   categoryPath,
   categorySlug,
   jsonLd,
+  lookupPublicCategory,
+  lookupPublicTemplate,
   publicPagePaths,
+  publicSitemapPaths,
   publicFaqForRiskReviewAvailability,
   publicSiteOrigin,
   PUBLIC_FAQ,
@@ -33,6 +36,28 @@ test("category slugs only resolve to published catalogue categories", () => {
   assert.equal(categoryForSlug("real-estate"), null);
   assert.equal(categoryForSlug("unknown"), null);
   assert.equal(categoryForSlug("All"), null);
+});
+
+test("catalogue outages stay distinct from unknown category and template routes", () => {
+  const outage = { ok: false, catalog: [] };
+  const emptyRelease = { ok: true, catalog: [] };
+  const release = { ok: true, catalog: [{ id: "service-level-agreement", cat: "Business" }] };
+
+  assert.deepEqual(lookupPublicCategory(outage, "business"), { kind: "unavailable" });
+  assert.deepEqual(lookupPublicTemplate(outage, "service-level-agreement"), { kind: "unavailable" });
+  assert.deepEqual(lookupPublicCategory(emptyRelease, "business"), { kind: "not-found" });
+  assert.deepEqual(lookupPublicTemplate(emptyRelease, "service-level-agreement"), { kind: "not-found" });
+  assert.deepEqual(lookupPublicCategory(release, "business"), { kind: "found", value: "Business" });
+  assert.deepEqual(lookupPublicTemplate(release, "service-level-agreement"), {
+    kind: "found", value: { id: "service-level-agreement", cat: "Business" },
+  });
+});
+
+test("sitemap generation refuses a partial catalog when the public release is unavailable", () => {
+  assert.equal(publicSitemapPaths({ ok: false, catalog: [] }), null);
+  const paths = publicSitemapPaths({ ok: true, catalog: [{ id: "service-level-agreement", cat: "Business" }] });
+  assert.ok(paths?.includes("/contracts/service-level-agreement"));
+  assert.ok(paths?.includes("/contracts/category/business"));
 });
 
 test("public FAQ copy reflects the unsigned risk-review release gate", () => {

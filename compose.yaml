@@ -1,0 +1,189 @@
+name: nitisara-staging
+
+services:
+  mongo-keyfile:
+    image: mongo:8.0@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - >-
+        cp /source/mongo-keyfile /target/keyfile
+        && chown 999:999 /target/keyfile
+        && chmod 0400 /target/keyfile
+        && test -s /target/keyfile
+    volumes:
+      - type: bind
+        source: ./.staging/mongo-keyfile
+        target: /source/mongo-keyfile
+        read_only: true
+      - mongo-keyfile:/target
+    restart: "no"
+
+  mongo:
+    image: mongo:8.0@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    network_mode: host
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --bind_ip
+      - 127.0.0.1
+      - --port
+      - "27128"
+      - --auth
+      - --keyFile
+      - /run/mongo-keyfile/keyfile
+      - --wiredTigerCacheSizeGB
+      - "0.4"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${STAGING_MONGO_ROOT_USER:?Run pnpm staging:init first}
+      MONGO_INITDB_ROOT_PASSWORD: ${STAGING_MONGO_ROOT_PASSWORD:?Run pnpm staging:init first}
+      MONGO_INITDB_DATABASE: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+      STAGING_MONGO_DB: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+      STAGING_MONGO_APP_USER: ${STAGING_MONGO_APP_USER:?Run pnpm staging:init first}
+      STAGING_MONGO_APP_PASSWORD: ${STAGING_MONGO_APP_PASSWORD:?Run pnpm staging:init first}
+      STAGING_MONGO_MIGRATOR_USER: ${STAGING_MONGO_MIGRATOR_USER:?Run pnpm staging:init first}
+      STAGING_MONGO_MIGRATOR_PASSWORD: ${STAGING_MONGO_MIGRATOR_PASSWORD:?Run pnpm staging:init first}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-keyfile:/run/mongo-keyfile:ro
+      - type: bind
+        source: ./docker/staging/mongo-users.js
+        target: /docker-entrypoint-initdb.d/010-staging-users.js
+        read_only: true
+      - type: bind
+        source: ./docker/staging/mongo-health.js
+        target: /staging/mongo-health.js
+        read_only: true
+      - type: bind
+        source: ./docker/staging/persistence-proof.js
+        target: /staging/persistence-proof.js
+        read_only: true
+      - type: bind
+        source: ./.staging/backups
+        target: /staging-backups
+    mem_limit: 1536m
+    cpus: 2.0
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 2048
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--host", "127.0.0.1", "--port", "27128", "--file", "/staging/mongo-health.js"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 25s
+    depends_on:
+      mongo-keyfile:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  mongo-init:
+    image: mongo:8.0@sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+    network_mode: host
+    entrypoint: ["mongosh", "--quiet", "--host", "127.0.0.1", "--port", "27128", "--file", "/staging/init-replica.js"]
+    environment:
+      STAGING_MONGO_ROOT_USER: ${STAGING_MONGO_ROOT_USER:?Run pnpm staging:init first}
+      STAGING_MONGO_ROOT_PASSWORD: ${STAGING_MONGO_ROOT_PASSWORD:?Run pnpm staging:init first}
+      STAGING_MONGO_DB: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+    volumes:
+      - type: bind
+        source: ./docker/staging/init-replica.js
+        target: /staging/init-replica.js
+        read_only: true
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+
+  mongo-migrate:
+    image: nitisara-staging-app:local
+    build:
+      context: .
+      target: runtime
+      args:
+        NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+    network_mode: host
+    command: ["pnpm", "mongo:migrate"]
+    environment:
+      NODE_ENV: production
+      PROJECT_SLUG: nitisara
+      MONGO_MIGRATION_TARGET: local-staging
+      STAGING_MONGO_MIGRATOR_URI: ${STAGING_MONGO_MIGRATOR_URI:?Run pnpm staging:init first}
+      STAGING_MONGO_DB: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  product-seed:
+    image: nitisara-staging-app:local
+    build:
+      context: .
+      target: runtime
+      args:
+        NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+    network_mode: host
+    command: ["pnpm", "mongo:seed-content", "--", "--write"]
+    environment:
+      NODE_ENV: production
+      VERCEL_ENV: preview
+      PROJECT_SLUG: nitisara
+      MONGODB_URI: ${STAGING_MONGO_APP_URI:?Run pnpm staging:init first}
+      MONGODB_DB: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+    depends_on:
+      mongo-migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  web:
+    image: nitisara-staging-app:local
+    build:
+      context: .
+      target: runtime
+      args:
+        NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+    network_mode: host
+    command: ["pnpm", "start", "--hostname", "127.0.0.1", "--port", "3000"]
+    environment:
+      NODE_ENV: production
+      VERCEL_ENV: preview
+      PROJECT_SLUG: nitisara
+      NITISARA_LOCAL_STAGING: "1"
+      NITISARA_READINESS_TOKEN: ${STAGING_READINESS_TOKEN:?Run pnpm staging:init first}
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      MONGODB_URI: ${STAGING_MONGO_APP_URI:?Run pnpm staging:init first}
+      MONGODB_DB: ${STAGING_MONGO_DB:?Run pnpm staging:init first}
+      BILLING_MODE: sandbox
+      NEXT_TELEMETRY_DISABLED: "1"
+    mem_limit: 1536m
+    cpus: 2.0
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/api/ready', {
+            headers: {
+              Origin: 'http://127.0.0.1:3000',
+              'x-readiness-token': process.env.NITISARA_READINESS_TOKEN
+            }
+          }).then(async r => {
+            const b = await r.json();
+            if (!r.ok || b.ready !== true || b.service !== 'nitisara') process.exit(1);
+          }).catch(() => process.exit(1))
+      interval: 30s
+      timeout: 10s
+      retries: 18
+      start_period: 30s
+    depends_on:
+      product-seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+    name: nitisara-staging-persistent-mongo-data
+  mongo-keyfile:
+    name: nitisara-staging-persistent-mongo-keyfile

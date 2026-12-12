@@ -29,8 +29,6 @@ export function sentryBrowserOptions(
 }
 
 const TURNSTILE_ACTION = /^[A-Za-z0-9_-]{1,32}$/;
-const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-const IPV6 = /^[0-9a-f:]+$/i;
 
 export function turnstileAction(value: unknown): string | null {
   if (typeof value !== "string" || !TURNSTILE_ACTION.test(value)) return null;
@@ -49,12 +47,6 @@ export function otpCaptchaOptions(
 ): { captchaToken?: string } | "required" | "unavailable" {
   if (!siteKey) return nodeEnv === "production" ? "unavailable" : {};
   return token && token.length <= 2048 ? { captchaToken: token } : "required";
-}
-
-export function turnstileRemoteIp(value: string): boolean {
-  if (value.length < 3 || value.length > 45 || value === "unknown") return false;
-  if (IPV4.test(value)) return true;
-  return value.includes(":") && IPV6.test(value);
 }
 
 export function turnstileHostname(siteUrl: string | null | undefined, nodeEnv: string | undefined): string | null {

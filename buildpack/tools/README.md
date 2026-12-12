@@ -7,7 +7,7 @@
 | lint_and_validate.py | Schemas, lint rules L1 to L7, OpenAPI validation |
 | build_rulepack.py | One-time generator of rulepack/risks and conduct_slots from the v3 and v2 sources |
 | build_sla.py | Splits the free SLA template into clause records |
-| make_manifest.py | Writes rulepack/manifest.yaml with checksums |
+| make_manifest.py | Writes rulepack/manifest.yaml with the `values.yaml` version and source checksums; it does not sign or approve the pack |
 | trigger_test_reference.py | The 6 Nov trigger test (run 3), unchanged |
 
-Order after editing the rule pack: `make_manifest.py`, then `check_fixtures.py`, then `lint_and_validate.py`.
+After editing source data, run any required source generators (`build_rulepack.py` or `build_sla.py`), then `make_manifest.py`, `check_fixtures.py`, and `lint_and_validate.py`. Generate the application runtime projection with `pnpm pack:compile`, then run `pnpm pack:check` and the normal application build. The compiler checks checksums and version compatibility only. Do not activate a pack until legal approval and an authorized cryptographic signature have been verified; this repository does not yet contain that signing pipeline.

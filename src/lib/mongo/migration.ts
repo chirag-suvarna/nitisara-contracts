@@ -139,7 +139,10 @@ function containsBsonDbPointer(buffer: Buffer, offset = 0, boundary = buffer.len
         }
         bsonBounds(buffer, cursor, totalLength, end - 1);
         const scopeStart = bsonStringEnd(buffer, cursor + 4, scopeEnd);
-        if (scopeStart >= scopeEnd || containsBsonDbPointer(buffer, scopeStart, scopeEnd)) return true;
+        if (scopeStart >= scopeEnd) {
+          throw new MongoMigrationDataError("source documents contain malformed BSON; use a lossless migration before cutover");
+        }
+        if (containsBsonDbPointer(buffer, scopeStart, scopeEnd)) return true;
         payloadEnd = scopeEnd;
         break;
       }

@@ -1,5 +1,8 @@
 import { readContractPdf } from "@/lib/cloudflare/objects";
 import { renderSavedFile } from "@/lib/contracts/flows";
+import { UnsupportedPdfTextError } from "@/lib/contracts/pdf";
+import { PdfCapacityError, PdfRenderAbortedError, PdfWorkerUnavailableError, pdfWorkerPool } from "@/lib/contracts/pdf-worker";
+import { documentForSavedContract } from "@/lib/contracts/saved-input";
 import { readSavedFileRequest } from "@/lib/contracts/input";
 import { fileBase } from "@/lib/contracts/pdf";
 import { openProduct, productJson } from "@/lib/http/gated";
@@ -29,7 +32,28 @@ export async function POST(request: Request) {
   }
   const catalog = await loadBillingCatalog();
   if (!catalog.ok) return productJson({ error: "store_unavailable" }, 503, opened.headers);
-  return renderedResponse(renderSavedFile(stored.contract, saved.format, saved.version, catalog.catalog), opened.headers);
+  if (saved.format === "rtf") {
+    return renderedResponse(renderSavedFile(stored.contract, saved.format, saved.version, catalog.catalog), opened.headers);
+  }
+  const model = documentForSavedContract(stored.contract, saved.version, catalog.catalog);
+  if (!model) return productJson({ error: "not_found" }, 404, opened.headers);
+  try {
+    const bytes = await pdfWorkerPool.render(model, request.signal);
+    return attachment(Buffer.from(bytes), "application/pdf", `${fileBase(model.title)}.pdf`, opened.headers);
+  } catch (error) {
+    if (error instanceof UnsupportedPdfTextError) return productJson({ error: "pdf_unsupported_text" }, 422, opened.headers);
+    if (error instanceof PdfCapacityError || error instanceof PdfRenderAbortedError) {
+      return retryablePdfFailure("pdf_busy", opened.headers);
+    }
+    if (error instanceof PdfWorkerUnavailableError) return retryablePdfFailure("pdf_unavailable", opened.headers);
+    throw error;
+  }
+}
+
+function retryablePdfFailure(error: "pdf_busy" | "pdf_unavailable", base: Headers) {
+  const headers = new Headers(base);
+  headers.set("Retry-After", "1");
+  return productJson({ error }, 503, headers);
 }
 
 function renderedResponse(

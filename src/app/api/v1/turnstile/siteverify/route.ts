@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { verifyTurnstileToken } from "@/lib/cloudflare/turnstile";
-import { clientIp } from "@/lib/http/client-ip";
 import { PayloadTooLargeError, readLimitedFormData, readLimitedText } from "@/lib/http/limits";
 import { checkApiRateLimit } from "@/lib/upstash/ratelimit";
 
@@ -29,7 +28,6 @@ export async function POST(request: Request) {
   const verdict = await verifyTurnstileToken({
     token: submission.token,
     action: submission.action,
-    remoteIp: clientIp(request),
   });
 
   if (!verdict.ok) {

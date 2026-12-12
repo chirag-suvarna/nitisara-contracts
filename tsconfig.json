@@ -7,6 +7,7 @@
       "esnext"
     ],
     "allowJs": false,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
@@ -30,21 +31,14 @@
   },
   "include": [
     "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "src/**/*.mts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    ".next/dev/dev/types/**/*.ts",
-    ".next-playwright-e2e/dev/types/**/*.ts",
-    ".next-playwright-e2e/dev/dev/types/**/*.ts",
-    ".next-playwright-e2e-validation/dev/types/**/*.ts",
-    ".next-playwright-e2e-validation/dev/dev/types/**/*.ts",
-    ".next-playwright-currentflow/dev/types/**/*.ts",
-    ".next-playwright-currentflow/dev/dev/types/**/*.ts",
-    ".next-playwright-visual/dev/types/**/*.ts",
-    ".next-playwright-visual/dev/dev/types/**/*.ts",
-    ".next-auth-review-e2e/dev/types/**/*.ts",
-    ".next-auth-review-e2e/dev/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

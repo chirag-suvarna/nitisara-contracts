@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   isStripeSessionId,
+  STRIPE_API_VERSION,
   stripeCheckoutForm,
   stripeCheckoutOutcome,
   stripeCheckoutRedirect,
@@ -32,6 +33,10 @@ const session = {
   url: `https://checkout.stripe.com/c/pay/${order.reference}#fixture`,
 };
 
+test("Stripe API version stays on the reviewed application contract", () => {
+  assert.equal(STRIPE_API_VERSION, "2026-10-28.endive");
+});
+
 test("Stripe creates a one-time hosted checkout with a fixed amount and stable retry inputs", () => {
   const fields = stripeCheckoutForm(checkout);
   assert.equal(fields.get("mode"), "payment");
@@ -40,12 +45,22 @@ test("Stripe creates a one-time hosted checkout with a fixed amount and stable r
   assert.equal(fields.get("success_url"), checkout.returnUrl);
   assert.equal(fields.get("cancel_url"), checkout.cancelUrl);
   assert.equal(fields.get("adaptive_pricing[enabled]"), "false");
+  assert.equal(fields.get("line_items[0][quantity]"), "1");
   assert.equal(fields.get("line_items[0][price_data][unit_amount]"), "49900");
   assert.equal(fields.get("line_items[0][price_data][currency]"), "inr");
+  assert.equal(fields.get("line_items[0][price_data][product_data][name]"), checkout.title);
+  assert.equal(stripeCheckoutForm({ ...checkout, title: "T".repeat(121) })
+    .get("line_items[0][price_data][product_data][name]")?.length, 120);
   assert.equal(fields.has("payment_method_types[0]"), false);
   assert.match(fields.get("integration_identifier") ?? "", /^contractgenerate-[a-z]{8}$/);
   assert.equal(fields.toString(), stripeCheckoutForm(checkout).toString());
   assert.throws(() => stripeCheckoutForm({ ...checkout, amountMinor: 0 }), /checkout_unavailable/);
+  assert.throws(() => stripeCheckoutForm({ ...checkout, amountMinor: -1 }), /checkout_unavailable/);
+  assert.throws(() => stripeCheckoutForm({ ...checkout, amountMinor: 0.5 }), /checkout_unavailable/);
+  assert.throws(() => stripeCheckoutForm({ ...checkout, id: "invalid id" }), /checkout_unavailable/);
+  assert.throws(() => stripeCheckoutForm({ ...checkout, amountMinor: Number.MAX_SAFE_INTEGER + 1 }), /checkout_unavailable/);
+  assert.throws(() => stripeCheckoutForm({ ...checkout, currency: "EUR" as BillingStart["currency"] }), /checkout_unavailable/);
+  assert.equal(stripeCheckoutForm({ ...checkout, currency: "USD" }).get("line_items[0][price_data][currency]"), "usd");
 });
 
 test("Stripe only redirects to the hosted test checkout for the matching order", () => {
@@ -53,10 +68,22 @@ test("Stripe only redirects to the hosted test checkout for the matching order",
   const regionalPath = `https://checkout.stripe.com/region/pay/${order.reference}`;
   assert.equal(stripeCheckoutRedirect({ ...session, url: regionalPath }, checkout).url, regionalPath);
   assert.throws(() => stripeCheckoutRedirect({ ...session, url: "https://example.invalid/other" }, checkout));
+  assert.throws(() => stripeCheckoutRedirect({ ...session, url: `https://user:pass@checkout.stripe.com/c/pay/${order.reference}` }, checkout));
   assert.throws(() => stripeCheckoutRedirect({ ...session, url: "https://checkout.stripe.com/c/pay/cs_test_other" }, checkout));
+  assert.throws(() => stripeCheckoutRedirect({ ...session, url: `https://checkout.stripe.com/prefix/c/pay/${order.reference}` }, checkout));
   assert.throws(() => stripeCheckoutRedirect({ ...session, livemode: true }, checkout));
+  assert.throws(() => stripeCheckoutRedirect({ ...session, status: "complete" }, checkout));
+  assert.throws(() => stripeCheckoutRedirect({ ...session, payment_status: "paid" }, checkout));
+  for (const change of [
+    { object: "payment_intent" }, { mode: "subscription" }, { client_reference_id: "other" },
+    { amount_total: 49_899 }, { currency: "usd" },
+  ]) {
+    assert.throws(() => stripeCheckoutRedirect({ ...session, ...change }, checkout), /checkout_unavailable/);
+  }
   assert.equal(isStripeSessionId("cs_live_session"), false);
   assert.equal(isStripeSessionId("cs_test_session"), true);
+  assert.equal(isStripeSessionId("prefixcs_test_session"), false);
+  assert.equal(isStripeSessionId("cs_test_session-suffix"), false);
 });
 
 test("Stripe only grants paid status to a complete order with verified money and receipt", () => {
@@ -67,6 +94,7 @@ test("Stripe only grants paid status to a complete order with verified money and
   for (const change of [
     { id: "cs_test_other" }, { client_reference_id: "other" }, { livemode: true },
     { amount_total: 49_899 }, { currency: "usd" }, { status: "open" }, { payment_intent: null },
+    { payment_intent: "prefixpi_fixture" }, { payment_intent: "pi_fixture-suffix" },
     { payment_status: "no_payment_required" },
   ]) {
     assert.throws(() => stripeCheckoutOutcome({ ...paid, ...change }, order), /checkout_unavailable/);

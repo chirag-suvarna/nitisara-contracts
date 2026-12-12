@@ -2,9 +2,10 @@ import { evaluateSlaRiskSubmission, readSlaRiskSubmission } from "@/lib/contract
 import { isSlaDraftPreviewAvailable, isSlaDraftGenerationAvailable, isSlaRiskReviewAvailable } from "@/lib/contracts/sla-intake/availability";
 import { readSlaDraftInput } from "@/lib/contracts/sla-intake/draft-input";
 import { renderSlaDraft } from "@/lib/contracts/sla-intake/render";
-import { buildSlaDraftPdf } from "@/lib/contracts/sla-intake/review-pdf";
+import { slaDraftPreviewModel } from "@/lib/contracts/sla-intake/preview-model";
 import { buildSlaIntakeReviewSections } from "@/lib/contracts/sla-intake/review-sections";
 import { UnsupportedPdfTextError } from "@/lib/contracts/pdf";
+import { PdfCapacityError, PdfRenderAbortedError, PdfWorkerUnavailableError, pdfWorkerPool } from "@/lib/contracts/pdf-worker";
 import { openProduct, productJson } from "@/lib/http/gated";
 import { loadActiveProductRelease } from "@/lib/mongo/store";
 
@@ -12,6 +13,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 function intakeFailed(error: unknown, headers: Headers) {
+  if (
+    error instanceof PdfCapacityError || error instanceof PdfRenderAbortedError || error instanceof PdfWorkerUnavailableError
+  ) {
+    const retryHeaders = new Headers(headers);
+    retryHeaders.set("Retry-After", "1");
+    return productJson({ error: "sla_review_unavailable" }, 503, retryHeaders);
+  }
   if (error instanceof UnsupportedPdfTextError || (error instanceof Error && error.name === "UnsupportedPdfTextError")) {
     return productJson({ error: "unsupported_pdf_text" }, 422, headers);
   }
@@ -50,7 +58,7 @@ export async function POST(request: Request) {
   ];
   let pdf: Uint8Array;
   try {
-    pdf = buildSlaDraftPdf(sections);
+    pdf = await pdfWorkerPool.render(slaDraftPreviewModel(sections), request.signal);
   } catch (error) {
     return intakeFailed(error, opened.headers);
   }

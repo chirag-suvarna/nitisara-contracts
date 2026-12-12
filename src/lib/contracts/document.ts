@@ -1,5 +1,5 @@
-import { niceDate } from "./dates";
-import { DEFAULT_DOC_OPTIONS, type DocumentModel, type Section } from "./types";
+import { niceDate } from "./dates.ts";
+import { DEFAULT_DOC_OPTIONS, type DocumentModel, type Section } from "./types.ts";
 
 const CLAUSE_TITLES: Readonly<Record<string, string>> = {
   "The Freelancer will": "Delivery & Revisions",

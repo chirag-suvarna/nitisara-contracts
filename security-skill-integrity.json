@@ -1,0 +1,367 @@
+{
+  "schemaVersion": 1,
+  "skillName": "code-review-security",
+  "source": {
+    "repository": "OWASP/secure-agent-playbook",
+    "revision": "dbcb8b1a4d046afe879da3d55362dda39254d748",
+    "retrievedOn": "2026-12-09",
+    "commitSignature": {
+      "verificationProvider": "GitHub API",
+      "verified": true,
+      "reason": "valid",
+      "verifiedAt": "2026-05-17T20:08:10Z",
+      "signerKeyIndependentlyVerified": false
+    }
+  },
+  "files": [
+    {
+      "path": "LICENSE.md",
+      "sourcePath": "LICENSE.md",
+      "sha256": "a6ef5f90d5f4d6df60f02545fd1b2c05f7108a690af0f914098ffa0f7025dca1"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sourcePath": "THIRD_PARTY_NOTICES.md",
+      "sha256": "beff9f341375c0781da5a58b76e05b9e2241f3fcb28e4433ff25082b34cac812"
+    },
+    {
+      "path": "data/opencre/CWE-16.md",
+      "sourcePath": "data/opencre/CWE-16.md",
+      "sha256": "b61c1a78612611dd5a94b6463e77db47b377c336e784220f06b20a3475055a9a"
+    },
+    {
+      "path": "data/opencre/CWE-200.md",
+      "sourcePath": "data/opencre/CWE-200.md",
+      "sha256": "1eaf8ba04e86b4908eabec952baedc7bde069b7f40054d796e2531e741af977b"
+    },
+    {
+      "path": "data/opencre/CWE-22.md",
+      "sourcePath": "data/opencre/CWE-22.md",
+      "sha256": "4964576af787f610f11a907fddc9d5ae6d2a6b2474622487e5c8dfbc91e3faab"
+    },
+    {
+      "path": "data/opencre/CWE-287.md",
+      "sourcePath": "data/opencre/CWE-287.md",
+      "sha256": "e543126b179f3fa3f8c2d6e8e6990fd2275334c3c3575127d69a5ec9c8a26fe3"
+    },
+    {
+      "path": "data/opencre/CWE-327.md",
+      "sourcePath": "data/opencre/CWE-327.md",
+      "sha256": "a9a46228b3d474d1792e12c68fdffc3aaa9ea45558e89933ca98ce5b67e14675"
+    },
+    {
+      "path": "data/opencre/CWE-352.md",
+      "sourcePath": "data/opencre/CWE-352.md",
+      "sha256": "e1fc4fd1cd7af06a6f3a6873225763a7e88d2be25551ae1ff3ad6d01ba4aa601"
+    },
+    {
+      "path": "data/opencre/CWE-384.md",
+      "sourcePath": "data/opencre/CWE-384.md",
+      "sha256": "53cddad4a18f514322b3ad8683c26884e270ccae32303bb7db59c9b62c6c6cab"
+    },
+    {
+      "path": "data/opencre/CWE-502.md",
+      "sourcePath": "data/opencre/CWE-502.md",
+      "sha256": "46e493e03cc5cc0f132b62693f7c8cb49df8833649b5885b0a4a3947c6efaf86"
+    },
+    {
+      "path": "data/opencre/CWE-778.md",
+      "sourcePath": "data/opencre/CWE-778.md",
+      "sha256": "252f69cde41eb563b2ee600352cbb573c7256bd54beba3489c17683e3d375bd1"
+    },
+    {
+      "path": "data/opencre/CWE-78.md",
+      "sourcePath": "data/opencre/CWE-78.md",
+      "sha256": "ff074e3a3840cc899d3ea150c5b35f54a6811004355578cb1a5698be09b8261c"
+    },
+    {
+      "path": "data/opencre/CWE-79.md",
+      "sourcePath": "data/opencre/CWE-79.md",
+      "sha256": "c18ed2c54b273b2eea54e94bd5906a40aae5fffa3869f5754c3ed5989ab3b990"
+    },
+    {
+      "path": "data/opencre/CWE-798.md",
+      "sourcePath": "data/opencre/CWE-798.md",
+      "sha256": "574d1c33cd2347a1ee5f63feb033d0b1d799f0af7fd8778bce2db2163edff4c8"
+    },
+    {
+      "path": "data/opencre/CWE-89.md",
+      "sourcePath": "data/opencre/CWE-89.md",
+      "sha256": "567554a0be7d549623ca16fd16b34d92074f6ae990f41aa4ed117d3d047b936a"
+    },
+    {
+      "path": "data/opencre/README.md",
+      "sourcePath": "data/opencre/README.md",
+      "sha256": "5a1198dbebe23faefb8acf3d0a692191c8e409272c6c1b4106e8f5707cba0432"
+    },
+    {
+      "path": "asvs/V10.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.1.md",
+      "sha256": "4b49793a1b87ae3e785fa0aa543edc9b4057e0d79eef580cb865d22eeedd47b5"
+    },
+    {
+      "path": "asvs/V10.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.2.md",
+      "sha256": "a79e9b696fb3d30f74466a1fad141fcea3883e583b9c9c046da074e1a5fda409"
+    },
+    {
+      "path": "asvs/V10.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.3.md",
+      "sha256": "ec4a78d2f8ad2b96086c189a0283a328871fac89ff0216047edd8548f01cfdac"
+    },
+    {
+      "path": "asvs/V10.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.4.md",
+      "sha256": "cd6e1a3fa45c5bc94b42f944d30d63b10ec7f29c06b03a8102def1297fabf166"
+    },
+    {
+      "path": "asvs/V10.5.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.5.md",
+      "sha256": "84a4d1b3903b7d6f6e3261b140c63ad4e00dd7741de28c0f4670f2b720404c0f"
+    },
+    {
+      "path": "asvs/V10.6.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.6.md",
+      "sha256": "1765fdab58b96f721949945cdd415b069bef35b625f73acc30469ec0b82e993b"
+    },
+    {
+      "path": "asvs/V10.7.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V10.7.md",
+      "sha256": "71fae06fc56872d592b39b40fe6278fef3a1df0875d3ea0687c322dc615f9f57"
+    },
+    {
+      "path": "asvs/V11.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.1.md",
+      "sha256": "10b1250af3a485a9bf02dfc75eeac2758b1368d8ec89edc5dd65b69babb32884"
+    },
+    {
+      "path": "asvs/V11.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.2.md",
+      "sha256": "6320d956ad0373f62baf6356dc0f30770bd475ea1b927c9fd99df08fe4940d78"
+    },
+    {
+      "path": "asvs/V11.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.3.md",
+      "sha256": "2dbfe0dc67b2818292a31d31a3044d0a534525ccfbbdf5e6491c4fb9d5b13c18"
+    },
+    {
+      "path": "asvs/V11.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.4.md",
+      "sha256": "e9012d16c0fe2f5476805385a36af5fcea592804cbafa631606a33d2143691bb"
+    },
+    {
+      "path": "asvs/V11.5.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.5.md",
+      "sha256": "577c59f3d4a59adb130f58e14ebf66cb75a89b225a17695d4bf08c96668ea69d"
+    },
+    {
+      "path": "asvs/V11.6.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.6.md",
+      "sha256": "e6174cb17ea962e8f5e20c166ae82111613672118a48d0bcd867fbc7997a5915"
+    },
+    {
+      "path": "asvs/V11.7.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V11.7.md",
+      "sha256": "8b81dad95f29c32c233f96c46106259fbef10d6f276dac53c5717eff6b56ccdf"
+    },
+    {
+      "path": "asvs/V12.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V12.1.md",
+      "sha256": "6be343535dcc479dd3050500ea3113bf27cb3a79bba99022d553a7251a5f48c2"
+    },
+    {
+      "path": "asvs/V13.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V13.1.md",
+      "sha256": "235e081c1bf43d8b454e00105af7ec751bc99974e92bd6f2ece089859a62043a"
+    },
+    {
+      "path": "asvs/V2.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V2.1.md",
+      "sha256": "460b7578d22c9845e4ab678291ff2623822fd57369834546f2b7c49d37f94fdb"
+    },
+    {
+      "path": "asvs/V2.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V2.2.md",
+      "sha256": "d830652c6d89f76e3111767105c9e8a37406573ca6aec6c45ced945f37a95e5f"
+    },
+    {
+      "path": "asvs/V2.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V2.3.md",
+      "sha256": "551c327417289eb567e86067da51abc468ca968d6d6ed81d950ea862980c45d8"
+    },
+    {
+      "path": "asvs/V2.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V2.4.md",
+      "sha256": "7515269608d1542f29d3b9cbe9fe6a361eb9d50efbc262a030cea73c27521547"
+    },
+    {
+      "path": "asvs/V3.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.1.md",
+      "sha256": "83134960ce5b27cc2a8d5c890dd9d5ca75977e9dd241706b98768bf4ac07ddf7"
+    },
+    {
+      "path": "asvs/V3.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.2.md",
+      "sha256": "296527cb259684d3b1dc02124876c84335c64dfe5a1c5879e97bee8e7f5b7d2a"
+    },
+    {
+      "path": "asvs/V3.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.3.md",
+      "sha256": "013c33dc75818705c18b27a36916b84b81174c6aee9754236947b5ed938c93bf"
+    },
+    {
+      "path": "asvs/V3.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.4.md",
+      "sha256": "99a99c4fbda660322b3e79a4ce89b393e3167fa18b12dcd834b459a3cf1ca67d"
+    },
+    {
+      "path": "asvs/V3.5.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.5.md",
+      "sha256": "a734efa08c8b009a3a42522c454c73fa7629bd20992014787e802032f0f2bc85"
+    },
+    {
+      "path": "asvs/V3.6.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.6.md",
+      "sha256": "aefcfe5eb5ddf25ea211838047bb8372b1228cb0fba2abea98c3b831d085ea41"
+    },
+    {
+      "path": "asvs/V3.7.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V3.7.md",
+      "sha256": "47f58e0202a4374dd48faa9615c39bad884d0ba7e077c82fa71870962131c5b8"
+    },
+    {
+      "path": "asvs/V4.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V4.1.md",
+      "sha256": "1e196339194f33fc0e2572ee27b5109e85cc8157d8a2315bc6300d2dfe625a9d"
+    },
+    {
+      "path": "asvs/V4.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V4.2.md",
+      "sha256": "48864333a575737b00960bf5372ec3aff9fc5e3be20d866fcce589badc54fcbd"
+    },
+    {
+      "path": "asvs/V4.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V4.3.md",
+      "sha256": "6b96714cb6f522ea42e1b6704fde4828eaedd2cd4a750e5d1e9541033f797a29"
+    },
+    {
+      "path": "asvs/V4.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V4.4.md",
+      "sha256": "052abf6bd10740a837a9746e27158ed3c037bb8cb40438b4f0e1e483c677452d"
+    },
+    {
+      "path": "asvs/V5.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V5.3.md",
+      "sha256": "5bf5687d843d9fa7f82c8900f0c07bfa066523ce8225d190eeb69467176c90e4"
+    },
+    {
+      "path": "asvs/V6.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.1.md",
+      "sha256": "1deef19fbbb65e7b5e6bcf40f9209c3e851dd5a1eb39346ab1634379aa8e38c8"
+    },
+    {
+      "path": "asvs/V6.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.2.md",
+      "sha256": "3ad0ec5deed0e10eb6c16941b19b4d962aac5ef5f6470e0f65e5c184a9ec4e55"
+    },
+    {
+      "path": "asvs/V6.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.3.md",
+      "sha256": "8a6889967b5e711ebc13f1b6967398d50242cb6b0278faa518bd84424c7d9322"
+    },
+    {
+      "path": "asvs/V6.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.4.md",
+      "sha256": "084df37c2ef952bd862c549eee3de42605b2963fd38dea4f78ad9c80ec139e26"
+    },
+    {
+      "path": "asvs/V6.5.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.5.md",
+      "sha256": "a4f8c29e05d259c858dd5e349d12dce6c5af256a97a05d2b87dc1ecb8145568f"
+    },
+    {
+      "path": "asvs/V6.6.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.6.md",
+      "sha256": "d2053e380ab54650c2ec1899cde8844897af8a08907d835138c48f19c0625f64"
+    },
+    {
+      "path": "asvs/V6.7.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.7.md",
+      "sha256": "20cb1636bdc4ca7a006517accacd84fd50a2b6b7dceecb9ed8d0c26c98c6f25d"
+    },
+    {
+      "path": "asvs/V6.8.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V6.8.md",
+      "sha256": "83132a35fcf37379b371c98bd935bfa8401026acca4d041cab2b6508e0c5ee49"
+    },
+    {
+      "path": "asvs/V7.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.1.md",
+      "sha256": "921808630ce896942fae2bc2f3fc84b403cbc6dc96d60e4c02a811efeec0fd51"
+    },
+    {
+      "path": "asvs/V7.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.2.md",
+      "sha256": "0158402c36ab13aaed21fa34cd24209dcd8c36a56b7598261418defab0b3fe04"
+    },
+    {
+      "path": "asvs/V7.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.3.md",
+      "sha256": "9914052d98392042d10d3fcb762ff8555bb9cc3edb569c848bd5480bd02c0dfe"
+    },
+    {
+      "path": "asvs/V7.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.4.md",
+      "sha256": "b0263e5464458187b5ef40c781648948c86dd199be4a6639598b6b71eeea5b8f"
+    },
+    {
+      "path": "asvs/V7.5.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.5.md",
+      "sha256": "3f2a0ec8d32548256b9cfabaa620abe08b8c0719106bffc2a2f13be91fe68178"
+    },
+    {
+      "path": "asvs/V7.6.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V7.6.md",
+      "sha256": "0afcde224736d964d92f0c5805063c414626dd54d31f3add8c9ec9d53e5c95ae"
+    },
+    {
+      "path": "asvs/V8.1.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V8.1.md",
+      "sha256": "eed00016f68a96c7ce082946d7351fd98884d46531bef5544ec505a973fb6e60"
+    },
+    {
+      "path": "asvs/V8.2.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V8.2.md",
+      "sha256": "805f45abee4b3f43b7165e29a7ac607bf7cccf66e65463ebebd375ef320b358f"
+    },
+    {
+      "path": "asvs/V8.3.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V8.3.md",
+      "sha256": "a22e604dd151c52e5007a198addab9494932334bac07d4d8de0ec955be98d736"
+    },
+    {
+      "path": "asvs/V8.4.md",
+      "sourcePath": "plugins/code-security-skills/data/asvs/V8.4.md",
+      "sha256": "32011f754224312964aaecbbd0c067c6bb1327657bc9d6c5db05ab06b799b13f"
+    },
+    {
+      "path": "plays/code-review-security.md",
+      "sourcePath": "plugins/code-security-skills/plays/code-review-security.md",
+      "sha256": "019379b1ff328e2adb5132512b95591b370c31e7ec7a5c5900ee26c0524dccd1"
+    },
+    {
+      "path": "SKILL.md",
+      "sourcePath": "plugins/code-security-skills/skills/code-review-security/SKILL.md",
+      "sha256": "a95dbecda4100e39b81fd7480fd76c228149b786ea5e66888044e9addf4abdd3"
+    },
+    {
+      "path": "templates/finding.md",
+      "sourcePath": "plugins/code-security-skills/templates/finding.md",
+      "sha256": "168fba7b4660e551fe38c8583c92b2c1cd0796e658d2741fb02667fec85af41a"
+    }
+  ],
+  "supplement": {
+    "path": "NITISARA_SECURITY_SUPPLEMENT.md",
+    "sha256": "12791dc1b8fe9b75e31677ff9e8abe29e4ecb1a61c738dbdff4f3adf1bc24ab5"
+  }
+}

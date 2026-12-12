@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { absolutePublicUrl, categoryForSlug, categoryPath, categorySlug, templatePath } from "@/lib/seo/public-pages";
+import { absolutePublicUrl, categoryPath, lookupPublicCategory, templatePath } from "@/lib/seo/public-pages";
 import { loadPublicProductContent } from "@/lib/seo/product-content";
 
-import { Breadcrumbs, JsonLd, PublicSite, TemplateList } from "@/components/seo/public-site";
+import { Breadcrumbs, JsonLd, PublicContentUnavailable, PublicSite, TemplateList } from "@/components/seo/public-site";
 import styles from "@/components/seo/public-site.module.css";
 
 type RouteProps = { params: Promise<{ slug: string }> };
@@ -13,8 +13,12 @@ type RouteProps = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
   const { slug } = await params;
   const content = await loadPublicProductContent();
-  const category = categoryForSlug(slug, content.catalog);
-  if (!category) return { title: "Contract category not found" };
+  const lookup = lookupPublicCategory(content, slug);
+  if (lookup.kind === "unavailable") {
+    return { title: "Contract catalogue temporarily unavailable", robots: { index: false, follow: false } };
+  }
+  if (lookup.kind === "not-found") return { title: "Contract category not found" };
+  const category = lookup.value;
   const templates = content.catalog.filter((template) => template.cat === category);
   const title = `${category} service agreement`;
   const description = `Explore the ${category.toLowerCase()} service level agreement and its core sections before you begin the intake.`;
@@ -29,8 +33,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 export default async function ContractCategoryPage({ params }: RouteProps) {
   const { slug } = await params;
   const content = await loadPublicProductContent();
-  const category = categoryForSlug(slug, content.catalog);
-  if (!category) notFound();
+  const lookup = lookupPublicCategory(content, slug);
+  if (lookup.kind === "unavailable") return <PublicContentUnavailable active="contracts" />;
+  if (lookup.kind === "not-found") notFound();
+  const category = lookup.value;
   const templates = content.catalog.filter((template) => template.cat === category);
   const names = templates.map((template) => template.name).join(", ");
   const canonicalPath = categoryPath(category);
